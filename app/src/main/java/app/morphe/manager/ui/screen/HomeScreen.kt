@@ -27,6 +27,7 @@ import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.HomeAppStatus
 import app.morphe.manager.ui.model.navigation.Patcher
+import app.morphe.manager.ui.screen.discover.DiscoverPage
 import app.morphe.manager.ui.screen.home.*
 import app.morphe.manager.ui.screen.settings.SettingsPage
 import app.morphe.manager.ui.screen.settings.SettingsNavigation
@@ -350,7 +351,7 @@ fun HomeScreen(
             when (MainPage.entries[pagerState.currentPage]) {
                 MainPage.APPS -> sectionState.isFooterBarVisible
                 MainPage.SOURCES -> sourcesPageState.isFooterBarVisible
-                MainPage.SETTINGS -> false
+                MainPage.DISCOVER, MainPage.SETTINGS -> false
             }
         },
         // The tour moves between the pages itself, and a swipe would leave its spotlight behind
@@ -379,6 +380,11 @@ fun HomeScreen(
         }
     ) { page, bottomBarHeight ->
         when (page) {
+            MainPage.DISCOVER -> DiscoverPage(
+                bottomBarHeight = bottomBarHeight,
+                onHeaderHeightChange = { pageHeaderHeights[MainPage.DISCOVER] = it }
+            )
+
             MainPage.SOURCES -> SourcesPage(
                 homeViewModel = homeViewModel,
                 bottomBarHeight = bottomBarHeight,

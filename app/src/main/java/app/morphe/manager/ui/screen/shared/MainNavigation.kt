@@ -35,6 +35,7 @@ import kotlin.math.sign
 
 /** The places the main screen pages between, in the order its pager lays them out. */
 enum class MainPage(@param:StringRes val titleRes: Int, val icon: ImageVector) {
+    DISCOVER(R.string.discover, MaterialSymbols.Rounded.Explore),
     SOURCES(R.string.sources, MaterialSymbols.Rounded.Folder_code),
     APPS(R.string.apps, MaterialSymbols.Rounded.Apps),
     SETTINGS(R.string.settings, MaterialSymbols.Rounded.Settings)
