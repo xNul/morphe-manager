@@ -1,4 +1,8 @@
 see:Apps
+tap:Discover
+see:No apps to discover yet
+back
+see:Apps
 tap:Sources
 tap:Settings
 tap:Apps
