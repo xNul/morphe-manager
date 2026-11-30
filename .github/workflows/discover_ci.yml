@@ -128,6 +128,8 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
+          # A phone's screen, as the app is laid out for, rather than the emulator's small default
+          profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none -no-snapshot
           script: xargs -a .github/smoke_steps.txt -d '\n' .github/scripts/smoke_test.sh "$(ls apk/*.apk)" smoke
