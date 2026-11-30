@@ -1,12 +1,11 @@
-# Checks for the Discover work on this fork: every pull request into `discover`, and every push to it.
-# Upstream's own workflows are switched off on the fork; this is the only one that runs here.
+# Checks for the Discover work on this fork: every pull request, including one stacked on another
+# step's branch, and every push to `discover`. Upstream's own workflows are switched off on the fork;
+# this is the only one that runs here.
 name: Discover CI
 
 on:
   workflow_dispatch:
   pull_request:
-    branches:
-      - discover
   push:
     branches:
       - discover
