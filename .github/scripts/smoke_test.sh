@@ -19,6 +19,9 @@ ACTIVITY="app.morphe.manager.MainActivity"
 SETTLE_SECONDS="${SMOKE_SETTLE_SECONDS:-4}"
 WAIT_SECONDS="${SMOKE_WAIT_SECONDS:-20}"
 MAX_SCROLLS="${SMOKE_MAX_SCROLLS:-6}"
+NETWORK_WAIT_SECONDS="${SMOKE_NETWORK_WAIT_SECONDS:-90}"
+# Where the default patch source is fetched from, which the app needs to list anything
+NETWORK_HOST="raw.githubusercontent.com"
 
 mkdir -p "$OUT"
 shot=0
@@ -101,6 +104,16 @@ wait_for_element() {
     done
     return 1
 }
+
+# A freshly booted emulator can launch the app before its network is up, leaving the sources
+# unloaded for the whole run. ping prints its PING line once the name resolves, whether or not
+# the emulator lets the echo itself through.
+echo "Waiting for the device to resolve $NETWORK_HOST"
+network_deadline=$((SECONDS + NETWORK_WAIT_SECONDS))
+until adb shell ping -c 1 -W 1 "$NETWORK_HOST" 2>&1 | grep -q "^PING"; do
+    (( SECONDS < network_deadline )) || fail "the device cannot resolve $NETWORK_HOST"
+    sleep 2
+done
 
 echo "Installing $APK"
 adb install -r "$APK" > /dev/null || fail "install"
