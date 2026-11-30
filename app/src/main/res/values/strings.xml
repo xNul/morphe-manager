@@ -1527,6 +1527,13 @@ Details: %2$s"</string>
     <string name="discover">Discover</string>
     <string name="discover_empty">No apps to discover yet</string>
     <string name="discover_empty_description">Apps your sources can patch will show up here</string>
+    <!-- Heading over the list of every app on the Discover page -->
+    <string name="discover_all_apps">All apps</string>
+    <!-- Orders the Discover list can be put in: most patches first, or by name -->
+    <string name="discover_sort_patches">Patches</string>
+    <string name="discover_sort_name">A–Z</string>
+    <!-- Under an app's name on Discover: its patches, then its sources or the one source it has -->
+    <string name="discover_app_details" translatable="false">%1$s · %2$s</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>
     <string name="settings_section_updates">Updates</string>

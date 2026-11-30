@@ -1,6 +1,11 @@
 see:Apps
 tap:Discover
-see:No apps to discover yet
+see:All apps
+tap:A–Z
+tap:Patches
+tap:YouTube
+back
+see:All apps
 back
 see:Apps
 tap:Sources

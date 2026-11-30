@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.morphe.manager.R
+import app.morphe.manager.data.room.apps.installed.InstalledApp
 import app.morphe.manager.data.room.apps.installed.trackingKey
 import app.morphe.manager.domain.batch.BatchTarget
 import app.morphe.manager.domain.manager.*
@@ -143,6 +144,16 @@ fun HomeScreen(
 
     // Collect state flows
     val availablePatches by homeViewModel.availablePatches.collectAsStateWithLifecycle(0)
+    // An app's card opens the same on every page: a tracked install's information, or else the patch flow
+    val openAppCard: (packageName: String, installedApp: InstalledApp?) -> Unit = { packageName, installedApp ->
+        homeViewModel.handleAppClick(
+            packageName = packageName,
+            availablePatches = availablePatches,
+            android11BugActive = homeViewModel.android11BugActive,
+            installedApp = installedApp
+        )
+        installedApp?.let { homeViewModel.patchFlow.openInstalledAppInfo(it.currentPackageName) }
+    }
     // Atomic home state - null means pipeline is still initializing (shimmer)
     val homeAppState by homeViewModel.apps.homeAppState.collectAsStateWithLifecycle()
     val homeAppItems = homeAppState?.visible ?: emptyList()
@@ -382,6 +393,7 @@ fun HomeScreen(
         when (page) {
             MainPage.DISCOVER -> DiscoverPage(
                 bottomBarHeight = bottomBarHeight,
+                onAppClick = { app -> openAppCard(app.packageName, app.installedApp) },
                 onHeaderHeightChange = { pageHeaderHeights[MainPage.DISCOVER] = it }
             )
 
@@ -427,17 +439,7 @@ fun HomeScreen(
                         showMoreAppsCard = showMoreAppsCard
                     ),
                     appActions = HomeAppActions(
-                        onAppClick = { item ->
-                            homeViewModel.handleAppClick(
-                                packageName = item.packageName,
-                                availablePatches = availablePatches,
-                                android11BugActive = homeViewModel.android11BugActive,
-                                installedApp = item.installedApp
-                            )
-                            item.installedApp?.let {
-                                homeViewModel.patchFlow.openInstalledAppInfo(it.currentPackageName)
-                            }
-                        },
+                        onAppClick = { item -> openAppCard(item.packageName, item.installedApp) },
                         onUpdateApp = { item -> item.installedApp?.let(homeViewModel.patchFlow::repatch) },
                         onHideApp = { packageName -> homeViewModel.apps.hideApp(packageName) },
                         onHideMultiple = { packageNames -> packageNames.forEach { homeViewModel.apps.hideApp(it) } },
