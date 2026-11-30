@@ -107,10 +107,17 @@ wait_for_element() {
 
 # A freshly booted emulator can launch the app before its network is up, leaving the sources
 # unloaded for the whole run. ping prints its PING line once the name resolves, whether or not
-# the emulator lets the echo itself through.
+# the echo itself gets through, which on CI runners it does not, so only that line is read and
+# not ping's exit status.
+resolves() {
+    local reply
+    reply=$(adb shell ping -c 1 -W 1 "$NETWORK_HOST" 2>&1 || true)
+    grep -q "^PING" <<< "$reply"
+}
+
 echo "Waiting for the device to resolve $NETWORK_HOST"
 network_deadline=$((SECONDS + NETWORK_WAIT_SECONDS))
-until adb shell ping -c 1 -W 1 "$NETWORK_HOST" 2>&1 | grep -q "^PING"; do
+until resolves; do
     (( SECONDS < network_deadline )) || fail "the device cannot resolve $NETWORK_HOST"
     sleep 2
 done
