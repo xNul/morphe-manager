@@ -45,6 +45,11 @@
         <item quantity="one">%s source hidden. Tap to show</item>
         <item quantity="other">%s sources hidden. Tap to show</item>
     </plurals>
+    <!-- Under an app's name on Discover when several sources patch it: the most any one of them has -->
+    <plurals name="discover_up_to_patch_count">
+        <item quantity="one">Up to %s patch</item>
+        <item quantity="other">Up to %s patches</item>
+    </plurals>
     <plurals name="source_count">
         <item quantity="one">%s source</item>
         <item quantity="other">%s sources</item>
