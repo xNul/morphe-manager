@@ -4,7 +4,14 @@ see:All apps
 tap:A–Z
 tap:Patches
 tap:YouTube
+see:Patch and install
+tap:See all patches
 back
+see:Patch and install
+tap:Patch and install
+back
+see:Patch and install
+tap:Close
 see:All apps
 back
 see:Apps

@@ -1534,6 +1534,23 @@ Details: %2$s"</string>
     <string name="discover_sort_name">A–Z</string>
     <!-- Under an app's name on Discover: its patches, then its sources or the one source it has -->
     <string name="discover_app_details" translatable="false">%1$s · %2$s</string>
+    <!-- Discover's page about an app -->
+    <string name="discover_patch_and_install">Patch and install</string>
+    <string name="discover_open_in_apps">Open in Apps</string>
+    <string name="discover_about">About</string>
+    <string name="discover_see_all_patches">See all patches</string>
+    <string name="discover_details">Details</string>
+    <!-- The newest app version the sources patch that this device can install -->
+    <string name="discover_newest_supported">Newest supported</string>
+    <!-- In place of a version, when the sources patch whatever version the app is at -->
+    <string name="discover_any_version">Any version</string>
+    <string name="discover_unsupported_title">Not available for this device</string>
+    <!-- %1$s lists the kinds of device, such as TV -->
+    <string name="discover_unsupported_form_factor">Its sources only patch it for other devices: %1$s</string>
+    <!-- %1$d is an Android API level -->
+    <string name="discover_unsupported_android">Every version its sources patch needs a newer Android, API level %1$d or later</string>
+    <!-- %1$s lists the processor architectures of this device, such as arm64-v8a -->
+    <string name="discover_unsupported_abi">None of the builds its sources patch runs on this device\'s processor (%1$s)</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>
     <string name="settings_section_updates">Updates</string>

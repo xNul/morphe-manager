@@ -43,6 +43,7 @@ import app.morphe.manager.patcher.patch.PatchInfo
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.NewSourceOptions
 import app.morphe.manager.ui.model.SourceScope
+import app.morphe.manager.ui.screen.discover.DiscoverAppDialog
 import app.morphe.manager.ui.screen.patcher.UnusableOptionPathsDialog
 import app.morphe.manager.ui.screen.settings.SettingsNavigation
 import app.morphe.manager.ui.screen.settings.SettingsSubpage
@@ -220,6 +221,48 @@ private fun DialogHostScope.PatchFlowDialog(
                 homeViewModel = homeViewModel,
                 viewModel = installedAppInfoViewModel
             )
+        }
+
+        is HomeDialog.DiscoverApp -> {
+            val discoverViewModel: DiscoverViewModel = koinViewModel()
+            val details by remember(dialog) { discoverViewModel.appDetails(dialog.packageName) }
+                .collectAsStateWithLifecycle(initialValue = null)
+            val availablePatches by homeViewModel.availablePatches.collectAsStateWithLifecycle(0)
+            var showAllPatches by rememberSaveable(dialog.token) { mutableStateOf(false) }
+
+            DiscoverAppDialog(
+                details = details,
+                onDismiss = flow::dismissDiscoverApp,
+                onPatch = {
+                    homeViewModel.handleAppClick(
+                        packageName = dialog.packageName,
+                        availablePatches = availablePatches,
+                        android11BugActive = homeViewModel.android11BugActive,
+                        installedApp = null
+                    )
+                },
+                onOpenInApps = { flow.openInstalledAppInfo(it.currentPackageName) },
+                onShowAllPatches = { showAllPatches = true }
+            )
+
+            DialogHost(target = details?.app?.takeIf { showAllPatches }) { app ->
+                // The app's own patches, as Discover counts them; the universal ones stay with patch selection
+                val patchesByBundle = remember(app) {
+                    homeViewModel.getPatchesForPackage(app.packageName)
+                        .mapValues { (_, patches) -> patches.filterNot { it.isUniversal } }
+                        .filterValues { it.isNotEmpty() }
+                }
+                AppPatchesDialog(
+                    packageName = app.packageName,
+                    displayName = app.name,
+                    packageInfo = null,
+                    gradientColors = app.gradientColors ?: AppCardColorDefaults.defaultGradientColors,
+                    saveStateKey = "discover_patches_${app.packageName}",
+                    patchesByBundle = patchesByBundle,
+                    bundleNames = app.sources.associate { it.uid to it.name },
+                    onDismiss = { showAllPatches = false }
+                )
+            }
         }
 
         // Dialog 1: APK availability

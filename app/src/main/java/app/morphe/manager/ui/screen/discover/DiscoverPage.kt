@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -153,20 +152,6 @@ private val DiscoverSort.labelRes: Int
  */
 @Composable
 private fun DiscoverAppCard(app: DiscoverApp, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val patches = app.maxPatchCount
-    val details = when (val only = app.sources.singleOrNull()) {
-        null -> stringResource(
-            R.string.discover_app_details,
-            pluralStringResource(R.plurals.discover_up_to_patch_count, patches, patches.toString()),
-            pluralStringResource(R.plurals.source_count, app.sources.size, app.sources.size.toString())
-        )
-        else -> stringResource(
-            R.string.discover_app_details,
-            pluralStringResource(R.plurals.patch_count, patches, patches.toString()),
-            only.name
-        )
-    }
-
     AppCardLayout(
         modifier = modifier,
         gradientColors = app.gradientColors ?: AppCardColorDefaults.defaultGradientColors,
@@ -176,7 +161,7 @@ private fun DiscoverAppCard(app: DiscoverApp, onClick: () -> Unit, modifier: Mod
             packageName = app.packageName,
             packageInfo = null,
             displayName = app.name,
-            subtitle = AppCardLine(details),
+            subtitle = AppCardLine(app.detailsLine()),
             // The app as it is on the device, or as the Play Store shows it when it is not
             preferredSource = AppDataSource.INSTALLED,
             tags = {

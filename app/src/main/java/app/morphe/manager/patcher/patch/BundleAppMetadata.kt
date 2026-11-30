@@ -30,6 +30,7 @@ fun Sequence<PatchInfo>.appColorFor(packageName: String): Color? =
  *
  * @param packageName  The app package name.
  * @param displayName  App name declared in the bundle (e.g. "YouTube"). Null if not declared.
+ * @param description  What the app is, as a bundle describes it to the user. Null if none does.
  * @param appIconColor 0xAARRGGBB accent color declared in the bundle. Null if not declared.
  * @param apkFileType  Preferred/required APK input format. Null if not declared.
  * @param signatures   Union of all valid SHA-256 signing fingerprints across all bundles.
@@ -43,6 +44,7 @@ data class BundleAppMetadata(
     val apkFileType: ApkFileType?,
     val signatures: Set<String>?,
     val formFactors: Set<FormFactor> = emptySet(),
+    val description: String? = null,
 ) {
     /** Derived gradient color list for home screen buttons. Null means use fallback. */
     val gradientColors: List<Color>? = appIconColor?.let { rgb ->
@@ -73,6 +75,7 @@ data class BundleAppMetadata(
             // packageName → mutable accumulators
             val allPackageNames = mutableSetOf<String>()
             val displayNames = mutableMapOf<String, String>()
+            val descriptions = mutableMapOf<String, String>()
             val iconColors = mutableMapOf<String, Int>()
             val apkFileTypes = mutableMapOf<String, ApkFileType>()
             val signaturesMap = mutableMapOf<String, MutableSet<String>>()
@@ -91,6 +94,9 @@ data class BundleAppMetadata(
 
                         if (pkg.displayName != null && pkgName !in displayNames) {
                             displayNames[pkgName] = pkg.displayName
+                        }
+                        if (!pkg.description.isNullOrBlank() && pkgName !in descriptions) {
+                            descriptions[pkgName] = pkg.description
                         }
                         if (pkg.appIconColor != null && pkgName !in iconColors) {
                             iconColors[pkgName] = pkg.appIconColor
@@ -113,6 +119,7 @@ data class BundleAppMetadata(
                     apkFileType = apkFileTypes[pkgName],
                     signatures = signaturesMap[pkgName]?.toSet(),
                     formFactors = formFactors[pkgName].orEmpty(),
+                    description = descriptions[pkgName],
                 )
             }
         }
