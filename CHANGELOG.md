@@ -1,3 +1,114 @@
+## [2.11.0-dev.1](https://github.com/MorpheApp/morphe-manager/compare/v2.10.3-dev.1...v2.11.0-dev.1) (2026-12-04)
+
+### Features
+
+* Open the sources needing attention from home alerts ([9eb119e](https://github.com/MorpheApp/morphe-manager/commit/9eb119ebf1c5080ef77ac753b9a5deff5c05677c))
+
+### Performance Improvements
+
+* Keep source changes from recomposing every home dialog ([9880649](https://github.com/MorpheApp/morphe-manager/commit/9880649ecc32414332ae915a40027c58d5864211))
+* Keep source updates from recomposing the whole home screen ([1737fff](https://github.com/MorpheApp/morphe-manager/commit/1737fff43f22124ca246b8a256bf7001dea300b5))
+* Look up whether an app can be opened off the main thread ([f634bfd](https://github.com/MorpheApp/morphe-manager/commit/f634bfd8c93f73087489191e3be915bd76fe1eec))
+
+### Bug Fixes
+
+* Keep source search results at the top and ignore stray spaces ([2e3b2f2](https://github.com/MorpheApp/morphe-manager/commit/2e3b2f2c57fa5abf8287e6a4c07452e3824f3820))
+
+## [2.10.3-dev.1](https://github.com/MorpheApp/morphe-manager/compare/v2.10.2...v2.10.3-dev.1) (2026-12-04)
+
+### Bug Fixes
+
+* Accept an offset in source manifest release times ([787d451](https://github.com/MorpheApp/morphe-manager/commit/787d4511be02fc1691d43c6d5306f36721412dad))
+* Keep a single mount layer over root installed apps ([509579e](https://github.com/MorpheApp/morphe-manager/commit/509579e2c68d72a780e805afde25d7f631fc4d8a))
+
+## [2.10.2](https://github.com/MorpheApp/morphe-manager/compare/v2.10.1...v2.10.2) (2026-12-03)
+
+### Bug Fixes
+
+* Update smali dependency ([8618ce1](https://github.com/MorpheApp/morphe-manager/commit/8618ce192e6b86bdd5fc715a4ba5e348d9bf34ba))
+
+## [2.10.1](https://github.com/MorpheApp/morphe-manager/compare/v2.10.0...v2.10.1) (2026-12-02)
+
+### Bug Fixes
+
+* Update Patcher dependency ([6101559](https://github.com/MorpheApp/morphe-manager/commit/6101559508908610fee24b676cd4cb94ee80a8f3))
+
+## [2.10.0](https://github.com/MorpheApp/morphe-manager/compare/v2.9.0...v2.10.0) (2026-12-02)
+
+### Features
+
+* Run the patcher JVM on the bionic OpenJDK of Termux ([#1565](https://github.com/MorpheApp/morphe-manager/issues/1565)) ([24ed6b7](https://github.com/MorpheApp/morphe-manager/commit/24ed6b71f1a4e7aa83d04f6034ee5f1380e15d05))
+
+### Bug Fixes
+
+* Apply the patch of the build being patched when names repeat ([e0931b8](https://github.com/MorpheApp/morphe-manager/commit/e0931b868f7912af63267917593daccdfef833d0))
+* Install right away when the conflicting app is already gone ([204de05](https://github.com/MorpheApp/morphe-manager/commit/204de054305ec6cfc62cd63c078c9db5095ad331))
+* Narrow patches to a build only by their own source's form factors ([dee6b79](https://github.com/MorpheApp/morphe-manager/commit/dee6b79f5e249a01082e261eb3fe9512122d274e))
+* Stop reorder drags from jumping the list to the top ([b78d567](https://github.com/MorpheApp/morphe-manager/commit/b78d5671652829021fcf56d4d4d940e9a38685e6))
+
+## [2.9.1-dev.3](https://github.com/MorpheApp/morphe-manager/compare/v2.9.1-dev.2...v2.9.1-dev.3) (2026-12-01)
+
+### Bug Fixes
+
+* Install right away when the conflicting app is already gone ([204de05](https://github.com/MorpheApp/morphe-manager/commit/204de054305ec6cfc62cd63c078c9db5095ad331))
+
+## [2.9.1-dev.2](https://github.com/MorpheApp/morphe-manager/compare/v2.9.1-dev.1...v2.9.1-dev.2) (2026-12-01)
+
+### Bug Fixes
+
+* Apply the patch of the build being patched when names repeat ([e0931b8](https://github.com/MorpheApp/morphe-manager/commit/e0931b868f7912af63267917593daccdfef833d0))
+* Stop reorder drags from jumping the list to the top ([b78d567](https://github.com/MorpheApp/morphe-manager/commit/b78d5671652829021fcf56d4d4d940e9a38685e6))
+
+## [2.9.1-dev.1](https://github.com/MorpheApp/morphe-manager/compare/v2.9.0...v2.9.1-dev.1) (2026-11-30)
+
+### Bug Fixes
+
+* Narrow patches to a build only by their own source's form factors ([dee6b79](https://github.com/MorpheApp/morphe-manager/commit/dee6b79f5e249a01082e261eb3fe9512122d274e))
+
+## [2.9.0](https://github.com/MorpheApp/morphe-manager/compare/v2.8.0...v2.9.0) (2026-11-30)
+
+### Features
+
+* Add a setting to hide the games button on the patcher screens ([9e11dd0](https://github.com/MorpheApp/morphe-manager/commit/9e11dd01b4e51aece972988346ac1d78777a9b5e))
+* Fetch the supported APK in batch for apps past their patches ([10f58d1](https://github.com/MorpheApp/morphe-manager/commit/10f58d1d330239514f79d87f0fb94dcd5a2a5eac))
+* Offer only the patches of the build an APK is for ([#1541](https://github.com/MorpheApp/morphe-manager/issues/1541)) ([5e3dcf7](https://github.com/MorpheApp/morphe-manager/commit/5e3dcf79dd4b4abe089f492d1fa7f227d43fb2b5))
+* Open the patched app from the root manager's module list ([#1532](https://github.com/MorpheApp/morphe-manager/issues/1532)) ([44cec40](https://github.com/MorpheApp/morphe-manager/commit/44cec40ffbe49ea417931c76f8352283072d64ff))
+* Pick up the APK downloaded in the browser automatically ([61225ac](https://github.com/MorpheApp/morphe-manager/commit/61225acbd2354b61627f373bb132b6c89b6bcb2a))
+* Say why batch patching cannot fetch an APK for an app ([8a91df6](https://github.com/MorpheApp/morphe-manager/commit/8a91df6ef3fdf9368807aa46ec82a8bef50693fd))
+* Tell a damaged APK apart from one signed by someone else ([79eb269](https://github.com/MorpheApp/morphe-manager/commit/79eb26906eb3ff837c3f277289a487cc8236c8f3))
+* Tell app update and queue alerts apart on the home screen ([b9c4734](https://github.com/MorpheApp/morphe-manager/commit/b9c47347312cc3e7338d5fe97e5b46ac4a43a9ab))
+
+### Performance Improvements
+
+* Compile with more C2 threads on 32-bit phones ([25ac8f9](https://github.com/MorpheApp/morphe-manager/commit/25ac8f9bf9b9cf16dd0203c4bc489955a6564a13))
+* Read a picked APK's certificates while it is unpacked ([ffb896e](https://github.com/MorpheApp/morphe-manager/commit/ffb896e7f7375f60f7d08d5a19c282c73147451b))
+* Reuse the patched build's package and version in batch runs ([a39eb39](https://github.com/MorpheApp/morphe-manager/commit/a39eb39d3f4237674af6f92e3705857fd11b44d3))
+
+### Bug Fixes
+
+* Compare an install only with versions of its own build ([a976bc0](https://github.com/MorpheApp/morphe-manager/commit/a976bc09ceee49885bf6cd1e0ef6108ee8329b57))
+* Draw the plain patching progress bar in the app's color ([a883fe7](https://github.com/MorpheApp/morphe-manager/commit/a883fe797f44afa40649c32b884312f8024db931))
+* Drop patches a source no longer has when opening the selection ([0249d95](https://github.com/MorpheApp/morphe-manager/commit/0249d955d48b819dba2c24db8137072832b9cfcd))
+* Explain install conflicts with system apps, other profiles and permissions ([01bba6d](https://github.com/MorpheApp/morphe-manager/commit/01bba6dfcbb0349bf0f731c08097e6e61c47c4f4))
+* Fold patch options without a ripple circle left in the card ([116d535](https://github.com/MorpheApp/morphe-manager/commit/116d535f3e7e6cce140cf73f34cb9016843edc08))
+* Keep a new clone's patch selection off the original app ([d0ca3e4](https://github.com/MorpheApp/morphe-manager/commit/d0ca3e4efbc271de703ca5a35968fb896a811ade))
+* Keep saved patch selections when sources or patches go away ([d421900](https://github.com/MorpheApp/morphe-manager/commit/d421900b0b842cbf452659d77f3c951f9621be6a))
+* Let a TV remote step through the feature tour ([fe191d6](https://github.com/MorpheApp/morphe-manager/commit/fe191d653e9c15ba152922353a98b6241b111427))
+* Name a split archive's app in the patching error dialog ([e50cadb](https://github.com/MorpheApp/morphe-manager/commit/e50cadbfbf87a43264d348c81b9fb1f3f9435f8c))
+* Name the app in install queue and auto download messages ([53d0243](https://github.com/MorpheApp/morphe-manager/commit/53d0243959d39f556c9d991cab50fbbb761e9286))
+* Name the same device build in the helper request and web search ([86b30b4](https://github.com/MorpheApp/morphe-manager/commit/86b30b4237b263a20d3d5bea7221d237a49686de))
+* Reach the About dialog's update button with a TV remote ([21de490](https://github.com/MorpheApp/morphe-manager/commit/21de49050af5d930c9885c7ac9e4660db4b22d44))
+* Reach the home alerts with a TV remote ([775139e](https://github.com/MorpheApp/morphe-manager/commit/775139eb53057d15ff06cc4056994053f32f5468))
+* Read APKs that require a newer Android from their manifest ([#1546](https://github.com/MorpheApp/morphe-manager/issues/1546)) ([46d85d1](https://github.com/MorpheApp/morphe-manager/commit/46d85d17019010c94c6aa4e7deba21c8c192f312))
+* Reword the app info messages about patch and install state ([4d91362](https://github.com/MorpheApp/morphe-manager/commit/4d91362224cc819b01acc3437b821bc21d42373d))
+* Show app colors on batch patching badges and group headers ([8bb3669](https://github.com/MorpheApp/morphe-manager/commit/8bb36698b303a7b6af61628d081e3702da1dc00e))
+* Show patch options with custom in their key as text fields ([f0839a7](https://github.com/MorpheApp/morphe-manager/commit/f0839a78fb5b2958d0c66d9a82827024d3f2efca))
+* Show the app name of an APK that requires a newer Android ([83d2c1f](https://github.com/MorpheApp/morphe-manager/commit/83d2c1fd92b1bb772d91e9db9c1f20c5a0ecb432))
+* Start the patcher JVM on 32-bit phones whose vDSO gives no time ([#1528](https://github.com/MorpheApp/morphe-manager/issues/1528)) ([2eb6031](https://github.com/MorpheApp/morphe-manager/commit/2eb6031c3eafe437a3a64dc29be6476589ada973))
+* Stop calling batch APKs saved when they are not kept ([07ba930](https://github.com/MorpheApp/morphe-manager/commit/07ba9308088077b617157cb21bbf7534e46141c4))
+* Stop cut short patch bundles from reading as unsigned ([3cf831e](https://github.com/MorpheApp/morphe-manager/commit/3cf831e367249366f77682dccb69c486dc15cc70))
+* Tell download helpers the form factor, build code, min SDK, app color and search link ([6661169](https://github.com/MorpheApp/morphe-manager/commit/66611693ecb99293de009f5ee8ee2b897094bd2b))
+
 ## [2.9.0-dev.8](https://github.com/MorpheApp/morphe-manager/compare/v2.9.0-dev.7...v2.9.0-dev.8) (2026-11-29)
 
 ### Features
