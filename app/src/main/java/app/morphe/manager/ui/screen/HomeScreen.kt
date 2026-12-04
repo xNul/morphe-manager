@@ -24,7 +24,6 @@ import app.morphe.manager.data.room.apps.installed.InstalledApp
 import app.morphe.manager.data.room.apps.installed.trackingKey
 import app.morphe.manager.domain.batch.BatchTarget
 import app.morphe.manager.domain.manager.*
-import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.HomeAppStatus
 import app.morphe.manager.ui.model.navigation.Patcher
@@ -70,7 +69,6 @@ fun HomeScreen(
     homeViewModel: HomeViewModel = koinViewModel(),
     prefs: PreferencesManager = koinInject(),
     homeAppButtonPrefs: HomeAppButtonPreferences = koinInject(),
-    bundleUpdateProgress: PatchBundleRepository.BundleUpdateProgress?,
     onboardingState: OnboardingState? = null,
     appInfoTriggerPackage: String? = null,
     onAppInfoTriggerHandled: () -> Unit = {},
@@ -182,6 +180,15 @@ fun HomeScreen(
 
     // Held here for the same reason, the sources' panels docking over their page's lower edge
     val sourcesPageState = rememberSourcesPageState()
+    // Opened on just the sources in trouble, which a long list would otherwise bury
+    val openSourceIssues = {
+        sourcesPageState.showIssues()
+        openPage(MainPage.SOURCES)
+    }
+    // The alert's list lasts the one visit, coming back finds the list as the user left it
+    LaunchedEffect(pagerState.settledPage) {
+        if (pagerState.settledPage != MainPage.SOURCES.ordinal) sourcesPageState.stopShowingIssues()
+    }
 
     // Gesture hint: shown once per bundle addition, in-memory
     val showGestureHint by homeViewModel.apps.showSwipeGestureHint.collectAsStateWithLifecycle()
@@ -266,22 +273,14 @@ fun HomeScreen(
         }
     }
 
+    val sourceSummary by homeViewModel.sourceList.summary.collectAsStateWithLifecycle()
+
     // Sources on a home server are out of reach on Android 17 until the local network is allowed
-    val allSources by homeViewModel.patchBundleRepository.sources.collectAsStateWithLifecycle()
-    LocalNetworkSourceAccess(allSources, onGranted = homeViewModel.sources::retryLocalNetworkSources)
+    LocalNetworkSourceAccess(sourceSummary.remoteEndpoints, onGranted = homeViewModel.sources::retryLocalNetworkSources)
 
-    val blockedSources by homeViewModel.patchBundleRepository.blockedSources.collectAsStateWithLifecycle(emptyMap())
     val pendingSourceUpdates by homeViewModel.patchBundleRepository.pendingUpdates.collectAsStateWithLifecycle()
-
-    val metadataFetchErrors by homeViewModel.patchBundleRepository.metadataFetchErrors.collectAsStateWithLifecycle(emptyMap())
-
-    // Sources built for a newer patcher than this manager ships. They cannot be loaded or patched
-    // with until the app is updated, so surface it instead of leaving the source silently broken
-    val outdatedManagerSources by homeViewModel.patchBundleRepository.outdatedManagerSources.collectAsStateWithLifecycle()
-
-    // Reading these took the process down, so they are skipped until the file changes. Nothing
-    // else on this screen would explain why their patches are suddenly gone
-    val heldBackSources by homeViewModel.patchBundleRepository.heldBackSources.collectAsStateWithLifecycle()
+    // Kept as a state for the update card to read, so the screen does not recompose with each chunk
+    val bundleUpdateProgress = homeViewModel.bundleUpdateProgress.collectAsStateWithLifecycle()
 
     // Manager update details dialog
     DialogHost(visible = showUpdateDetailsDialog.value) {
@@ -314,10 +313,14 @@ fun HomeScreen(
         managerUpdate = AlertState.about(
             listOfNotNull(homeViewModel.updatedManagerVersion?.takeIf(String::isNotEmpty))
         ) { showUpdateDetailsDialog.value = true },
-        outdatedManager = AlertState.about(outdatedManagerSources) { openPage(MainPage.SOURCES) },
-        heldBackSources = AlertState.about(heldBackSources) { openPage(MainPage.SOURCES) },
-        blockedSources = AlertState.about(blockedSources.keys) { openPage(MainPage.SOURCES) },
-        metadataErrors = AlertState.about(metadataFetchErrors.keys) { openPage(MainPage.SOURCES) },
+        // Sources built for a newer patcher than this manager ships. They cannot be loaded or patched
+        // with until the app is updated, so surface it instead of leaving the source silently broken
+        outdatedManager = AlertState.about(sourceSummary.outdatedManager, onShow = openSourceIssues),
+        // Reading these took the process down, so they are skipped until the file changes. Nothing
+        // else on this screen would explain why their patches are suddenly gone
+        heldBackSources = AlertState.about(sourceSummary.heldBack, onShow = openSourceIssues),
+        blockedSources = AlertState.about(sourceSummary.blocked, onShow = openSourceIssues),
+        metadataErrors = AlertState.about(sourceSummary.unreachable, onShow = openSourceIssues),
         // By the versions waiting, so a newer release brings a swiped one back
         sourceUpdates = AlertState.about(pendingSourceUpdates.map { (uid, version) -> "$uid:$version" }) {
             homeViewModel.sources.downloadPendingUpdates()
@@ -343,7 +346,7 @@ fun HomeScreen(
         bundleUpdate = BundleUpdateState(
             visible = homeViewModel.showBundleUpdateSnackbar,
             status = homeViewModel.snackbarStatus,
-            progress = bundleUpdateProgress,
+            progress = bundleUpdateProgress::value,
             waitingForNetwork = bundleDownloadWaiting
         )
     )
@@ -378,8 +381,9 @@ fun HomeScreen(
                 val alertsTop by animateDpAsState(targetValue = alertsTopTarget, label = "alertsTop")
                 NotificationsOverlay(
                     alerts = alerts,
-                    // Only an update under way follows to the other pages
-                    showAlerts = pagerState.currentPage == MainPage.APPS.ordinal,
+                    // Only an update under way follows to the other pages. A selection or a reorder
+                    // leaves the whole list to the cards being picked or dragged
+                    showAlerts = pagerState.currentPage == MainPage.APPS.ordinal && !sectionState.isEditing,
                     modifier = Modifier
                         .widthIn(max = Defaults.ContentMaxWidth)
                         .align(Alignment.TopCenter)

@@ -20,6 +20,7 @@ import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.domain.repository.SourceMuteRepository
 import app.morphe.manager.patcher.patch.PatchBundleInfo
+import app.morphe.manager.patcher.patch.PatchInfo
 import app.morphe.manager.util.PM
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -29,10 +30,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 
 /** What the Discover page shows. */
 sealed interface DiscoverState {
@@ -94,6 +98,20 @@ class DiscoverViewModel(
 
     fun setSort(sort: DiscoverSort) {
         _sort.value = sort
+    }
+
+    /**
+     * The patches each of [app]'s sources has for it, as its page lists them all. Only the app's
+     * own patches, as Discover counts them, the universal ones staying with patch selection.
+     */
+    suspend fun patchesBySource(app: DiscoverApp): Map<Int, List<PatchInfo>> = withContext(Dispatchers.Default) {
+        val info = catalog.filterNotNull().first().info
+        app.sources.mapNotNull { source ->
+            val patches = info[source.uid]?.forPackage(app.packageName, null)?.patches
+                ?.filterNot { it.isUniversal }
+                .orEmpty()
+            patches.takeIf { it.isNotEmpty() }?.let { source.uid to it }
+        }.toMap()
     }
 
     /**
