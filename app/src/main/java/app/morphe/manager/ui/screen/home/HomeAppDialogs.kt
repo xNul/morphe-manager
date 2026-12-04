@@ -68,6 +68,7 @@ fun DialogHostScope.AppPatchesDialog(
  *
  * @param packageInfo The app's info for its icon, else the icon is looked up by [packageName].
  * @param saveStateKey Keeps the search and the folds of the list apart from other apps' lists.
+ * @param initialSourceUid The source whose block the list opens filtered to, the whole list where null.
  */
 @Composable
 fun DialogHostScope.AppPatchesDialog(
@@ -80,7 +81,8 @@ fun DialogHostScope.AppPatchesDialog(
     bundleNames: Map<Int, String>,
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
-    onOpenApp: (() -> Unit)? = null
+    onOpenApp: (() -> Unit)? = null,
+    initialSourceUid: Int? = null
 ) {
     val sourcesByUid = rememberSourcesByUid()
     val sourceAccents = patchesByBundle.keys.associateWith { uid ->
@@ -151,6 +153,8 @@ fun DialogHostScope.AppPatchesDialog(
         isLoading = isLoading,
         saveStateKey = saveStateKey,
         onDismiss = onDismiss,
+        // The list opens on one source's block, as a source's own patches are asked for
+        initialSection = initialSourceUid?.toString(),
         accentColor = brandColor,
         headerActions = {
             if (onOpenApp != null) {

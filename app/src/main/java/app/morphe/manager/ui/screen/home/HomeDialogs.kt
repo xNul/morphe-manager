@@ -42,6 +42,8 @@ import app.morphe.manager.patcher.patch.PatchInfo
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.NewSourceOptions
 import app.morphe.manager.ui.model.SourceScope
+import app.morphe.manager.domain.discover.SourceSetup
+import app.morphe.manager.ui.screen.discover.ChooseSourcesDialog
 import app.morphe.manager.ui.screen.discover.DiscoverAppDialog
 import app.morphe.manager.ui.screen.patcher.UnusableOptionPathsDialog
 import app.morphe.manager.ui.screen.settings.SettingsNavigation
@@ -191,23 +193,50 @@ private fun DialogHostScope.PatchFlowDialog(
             val discoverViewModel: DiscoverViewModel = koinViewModel()
             val details by remember(dialog) { discoverViewModel.appDetails(dialog.packageName) }
                 .collectAsStateWithLifecycle(initialValue = null)
+            val setupOptions by remember(dialog) { discoverViewModel.setupOptions(dialog.packageName) }
+                .collectAsStateWithLifecycle(initialValue = null)
             val availablePatches by homeViewModel.availablePatches.collectAsStateWithLifecycle(0)
+            var showChooser by rememberSaveable(dialog.token) { mutableStateOf(false) }
             var showAllPatches by rememberSaveable(dialog.token) { mutableStateOf(false) }
+            // The source whose patches the list opens on, every source's where null
+            var patchesSourceUid by rememberSaveable(dialog.token) { mutableStateOf<Int?>(null) }
+
+            fun start(setup: SourceSetup) = homeViewModel.startDiscoverRun(
+                packageName = dialog.packageName,
+                sourceUid = setup.sourceUid,
+                version = setupOptions?.source(setup)?.target,
+                availablePatches = availablePatches,
+                android11BugActive = homeViewModel.android11BugActive
+            )
 
             DiscoverAppDialog(
                 details = details,
                 onDismiss = flow::dismissDiscoverApp,
                 onPatch = {
-                    homeViewModel.handleAppClick(
-                        packageName = dialog.packageName,
-                        availablePatches = availablePatches,
-                        android11BugActive = homeViewModel.android11BugActive,
-                        installedApp = null
-                    )
+                    // One source leaves nothing to pick, so the run starts from it at once
+                    val options = setupOptions
+                    val only = options?.recommended?.takeIf { options.singleSource }
+                    if (only != null) start(only) else showChooser = true
                 },
                 onOpenInApps = { flow.openInstalledAppInfo(it.currentPackageName) },
-                onShowAllPatches = { showAllPatches = true }
+                onShowAllPatches = {
+                    patchesSourceUid = null
+                    showAllPatches = true
+                }
             )
+
+            DialogHost(target = details?.app?.takeIf { showChooser }) { app ->
+                ChooseSourcesDialog(
+                    app = app,
+                    options = setupOptions,
+                    onDismiss = { showChooser = false },
+                    onContinue = ::start,
+                    onShowSourcePatches = { uid ->
+                        patchesSourceUid = uid
+                        showAllPatches = true
+                    }
+                )
+            }
 
             DialogHost(target = details?.app?.takeIf { showAllPatches }) { app ->
                 // Null until read, which the dialog shows as loading rather than as an empty list
@@ -219,11 +248,12 @@ private fun DialogHostScope.PatchFlowDialog(
                     displayName = app.name,
                     packageInfo = null,
                     gradientColors = app.gradientColors ?: AppCardColorDefaults.defaultGradientColors,
-                    saveStateKey = "discover_patches_${app.packageName}",
+                    saveStateKey = "discover_patches_${app.packageName}_${patchesSourceUid}",
                     patchesByBundle = patchesByBundle.orEmpty(),
                     bundleNames = app.sources.associate { it.uid to it.name },
                     isLoading = patchesByBundle == null,
-                    onDismiss = { showAllPatches = false }
+                    onDismiss = { showAllPatches = false },
+                    initialSourceUid = patchesSourceUid
                 )
             }
         }

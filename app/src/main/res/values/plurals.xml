@@ -50,6 +50,11 @@
         <item quantity="one">Up to %s patch</item>
         <item quantity="other">Up to %s patches</item>
     </plurals>
+    <!-- Under Discover's source picker: %1$s lists the sources that do not patch version %2$s -->
+    <plurals name="discover_sources_skip_version">
+        <item quantity="one">%1$s doesn\'t patch %2$s</item>
+        <item quantity="other">%1$s don\'t patch %2$s</item>
+    </plurals>
     <!-- Label over the sources an app is patched by on Discover -->
     <plurals name="discover_sources">
         <item quantity="one">Source</item>
