@@ -5,6 +5,7 @@
 
 package app.morphe.manager.ui.screen.home
 
+import android.content.pm.PackageInfo
 import android.view.HapticFeedbackConstants
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
@@ -51,6 +52,38 @@ fun DialogHostScope.AppPatchesDialog(
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
     onOpenApp: (() -> Unit)? = null
+) = AppPatchesDialog(
+    packageName = item.packageName,
+    displayName = item.displayName,
+    packageInfo = item.packageInfo,
+    gradientColors = item.gradientColors,
+    saveStateKey = "app_patches_${item.id}",
+    patchesByBundle = patchesByBundle,
+    bundleNames = bundleNames,
+    onDismiss = onDismiss,
+    isLoading = isLoading,
+    onOpenApp = onOpenApp
+)
+
+/**
+ * The patches the sources have for [packageName], one block per source, for an app known by its
+ * name and icon rather than by a home card, as on Discover.
+ *
+ * @param packageInfo The app's info for its icon, else the icon is looked up by [packageName].
+ * @param saveStateKey Keeps the search and the folds of the list apart from other apps' lists.
+ */
+@Composable
+fun DialogHostScope.AppPatchesDialog(
+    packageName: String,
+    displayName: String,
+    packageInfo: PackageInfo?,
+    gradientColors: List<Color>,
+    saveStateKey: String,
+    patchesByBundle: Map<Int, List<PatchInfo>>,
+    bundleNames: Map<Int, String>,
+    onDismiss: () -> Unit,
+    isLoading: Boolean = false,
+    onOpenApp: (() -> Unit)? = null
 ) {
     val sourcesByUid = rememberSourcesByUid()
     val sourceAccents = patchesByBundle.keys.associateWith { uid ->
@@ -59,7 +92,7 @@ fun DialogHostScope.AppPatchesDialog(
 
     // Sources with at least one patch written for this app come first, then those with universal
     // patches alone, each by name. Within a source its specific patches lead its universal ones
-    val sections = remember(patchesByBundle, bundleNames, item.packageName, sourcesByUid, sourceAccents) {
+    val sections = remember(patchesByBundle, bundleNames, packageName, sourcesByUid, sourceAccents) {
         val isMultiBundle = patchesByBundle.size > 1
         patchesByBundle.entries
             .sortedWith(
@@ -74,7 +107,7 @@ fun DialogHostScope.AppPatchesDialog(
                     key = uid.toString(),
                     title = bundleNames[uid] ?: uid.toString(),
                     patches = specific.sortedBy { it.name } + universal.sortedBy { it.name },
-                    packageName = item.packageName,
+                    packageName = packageName,
                     // Several sources side by side each wear the color of their icon. One whose icon
                     // has none gets a color derived from the uid, so it keeps it between openings
                     accentColor = if (isMultiBundle) {
@@ -101,25 +134,25 @@ fun DialogHostScope.AppPatchesDialog(
     }
     val patchCount = sections.sumOf { it.patches.size }
     // The app's own color, as whichever source names one declares it
-    val brandColor = remember(patchesByBundle, item.packageName) {
-        patchesByBundle.values.asSequence().flatten().appColorFor(item.packageName)
+    val brandColor = remember(patchesByBundle, packageName) {
+        patchesByBundle.values.asSequence().flatten().appColorFor(packageName)
     }
 
     PatchListDialog(
         icon = { modifier ->
             AppIcon(
-                packageInfo = item.packageInfo,
-                packageName = if (item.packageInfo == null) item.packageName else null,
+                packageInfo = packageInfo,
+                packageName = if (packageInfo == null) packageName else null,
                 contentDescription = null,
-                placeholderGradientColors = item.gradientColors,
+                placeholderGradientColors = gradientColors,
                 modifier = modifier
             )
         },
-        title = item.displayName,
+        title = displayName,
         subtitle = pluralStringResource(R.plurals.patch_count, patchCount, patchCount.toString()),
         sections = sections,
         isLoading = isLoading,
-        saveStateKey = "app_patches_${item.id}",
+        saveStateKey = saveStateKey,
         onDismiss = onDismiss,
         accentColor = brandColor,
         headerActions = {

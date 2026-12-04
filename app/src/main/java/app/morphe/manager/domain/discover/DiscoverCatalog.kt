@@ -26,6 +26,7 @@ data class DiscoverSource(
  * An app Discover lists: one the sources patch, whether or not it is installed.
  *
  * @param gradientColors The app's card colors from the color its sources give it, null for the default.
+ * @param description What the app is, as its sources describe it, null when none does.
  * @param sources The sources that patch it, most patches first.
  * @param installedApp A patched install of it the manager tracks, which the Apps tab manages.
  */
@@ -34,6 +35,7 @@ data class DiscoverApp(
     val packageName: String,
     val name: String,
     val gradientColors: List<Color>?,
+    val description: String?,
     val sources: List<DiscoverSource>,
     val installedApp: InstalledApp?
 ) {
@@ -89,6 +91,7 @@ fun discoverApps(
             packageName = packageName,
             name = appMetadata?.displayName ?: KnownApps.getAppName(packageName),
             gradientColors = appMetadata?.gradientColors,
+            description = appMetadata?.description,
             sources = sources.sortedWith(
                 compareByDescending<DiscoverSource> { it.patchCount }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
             ),

@@ -53,6 +53,7 @@ data class PatchInfo(
                 CompatiblePackage(
                     packageName = compatibility.packageName, // null = universal patch
                     displayName = compatibility.name,
+                    description = compatibility.description,
                     versions = compatibility.targets
                         .mapNotNull { it.version }
                         .toImmutableSet()
@@ -253,6 +254,8 @@ data class CompatiblePackage(
     val versions: ImmutableSet<String>?,
     /** App display name declared in the patch bundle. Null if not specified. */
     val displayName: String? = null,
+    /** What the app is, in the bundle's words for the user. Null if not specified. */
+    val description: String? = null,
     /** 0xAARRGGBB color for the app icon background, or null if not specified. */
     val appIconColor: Int? = null,
     /** Preferred or required APK file type, or null if not specified. */

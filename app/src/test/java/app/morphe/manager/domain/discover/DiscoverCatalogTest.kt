@@ -168,6 +168,7 @@ class DiscoverCatalogTest {
         packageName = packageName,
         name = name,
         gradientColors = null,
+        description = null,
         sources = listOf(DiscoverSource(1, "Source", patches)),
         installedApp = null
     )

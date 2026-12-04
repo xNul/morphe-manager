@@ -50,6 +50,11 @@
         <item quantity="one">Up to %s patch</item>
         <item quantity="other">Up to %s patches</item>
     </plurals>
+    <!-- Label over the sources an app is patched by on Discover -->
+    <plurals name="discover_sources">
+        <item quantity="one">Source</item>
+        <item quantity="other">Sources</item>
+    </plurals>
     <plurals name="source_count">
         <item quantity="one">%s source</item>
         <item quantity="other">%s sources</item>

@@ -5,16 +5,24 @@
 
 package app.morphe.manager.ui.viewmodel
 
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.morphe.manager.domain.bundles.AppVersionCatalog
+import app.morphe.manager.domain.discover.DeviceProfile
 import app.morphe.manager.domain.discover.DiscoverApp
+import app.morphe.manager.domain.discover.DiscoverAppDetails
 import app.morphe.manager.domain.discover.DiscoverSort
+import app.morphe.manager.domain.discover.discoverAppDetails
 import app.morphe.manager.domain.discover.discoverApps
 import app.morphe.manager.domain.discover.sortedFor
 import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.domain.repository.SourceMuteRepository
+import app.morphe.manager.patcher.patch.PatchBundleInfo
+import app.morphe.manager.util.PM
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 
 /** What the Discover page shows. */
@@ -34,35 +43,51 @@ sealed interface DiscoverState {
     data class Ready(val apps: List<DiscoverApp>) : DiscoverState
 }
 
-/** Lists the apps the added sources patch, for the Discover page. */
+/** The apps the sources patch, with the source information they were read from. */
+private class DiscoverCatalog(val info: Map<Int, PatchBundleInfo.Global>, val apps: List<DiscoverApp>)
+
+/** Lists the apps the added sources patch, for the Discover page and its page about each app. */
 class DiscoverViewModel(
     patchBundleRepository: PatchBundleRepository,
     sourceMuteRepository: SourceMuteRepository,
-    installedAppRepository: InstalledAppRepository
+    installedAppRepository: InstalledAppRepository,
+    private val versionCatalog: AppVersionCatalog,
+    pm: PM
 ) : ViewModel() {
     private val _sort = MutableStateFlow(DiscoverSort.PATCHES)
     val sort: StateFlow<DiscoverSort> = _sort.asStateFlow()
 
+    private val device = DeviceProfile(
+        sdkInt = Build.VERSION.SDK_INT,
+        abis = Build.SUPPORTED_ABIS.toList(),
+        formFactor = pm.deviceFormFactor()
+    )
+
     // Built again only when the sources, their apps or the installs change, not when the order does
-    private val apps = combine(
+    private val catalog = combine(
         patchBundleRepository.bundleState,
         sourceMuteRepository.mutedSources,
         installedAppRepository.getAll()
     ) { bundleState, keptFrom, installedApps ->
         (bundleState as? PatchBundleRepository.BundleState.Ready)?.let { ready ->
-            discoverApps(
+            DiscoverCatalog(
                 info = ready.info,
-                sourceNames = ready.sources.mapValues { (_, source) -> source.displayTitle },
-                keptFrom = keptFrom,
-                installedApps = installedApps
+                apps = discoverApps(
+                    info = ready.info,
+                    sourceNames = ready.sources.mapValues { (_, source) -> source.displayTitle },
+                    keptFrom = keptFrom,
+                    installedApps = installedApps
+                )
             )
         }
     }
         .conflate()
         .flowOn(Dispatchers.Default)
+        // One build for the list and every page about an app
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-    val state: StateFlow<DiscoverState> = combine(apps, _sort) { apps, sort ->
-        apps?.let { DiscoverState.Ready(it.sortedFor(sort)) } ?: DiscoverState.Loading
+    val state: StateFlow<DiscoverState> = combine(catalog, _sort) { catalog, sort ->
+        catalog?.let { DiscoverState.Ready(it.apps.sortedFor(sort)) } ?: DiscoverState.Loading
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState.Loading)
@@ -70,4 +95,19 @@ class DiscoverViewModel(
     fun setSort(sort: DiscoverSort) {
         _sort.value = sort
     }
+
+    /**
+     * What the page about [packageName] shows, null while the sources are read or once none of
+     * them patches the app anymore.
+     */
+    fun appDetails(packageName: String): Flow<DiscoverAppDetails?> =
+        combine(catalog, versionCatalog.compatibleVersions) { catalog, versions ->
+            val app = catalog?.apps?.firstOrNull { it.packageName == packageName } ?: return@combine null
+            discoverAppDetails(
+                app = app,
+                info = catalog.info,
+                versions = versions[packageName].orEmpty(),
+                device = device
+            )
+        }.flowOn(Dispatchers.Default)
 }

@@ -393,7 +393,7 @@ fun HomeScreen(
         when (page) {
             MainPage.DISCOVER -> DiscoverPage(
                 bottomBarHeight = bottomBarHeight,
-                onAppClick = { app -> openAppCard(app.packageName, app.installedApp) },
+                onAppClick = { app -> homeViewModel.patchFlow.openDiscoverApp(app.packageName) },
                 onHeaderHeightChange = { pageHeaderHeights[MainPage.DISCOVER] = it }
             )
 

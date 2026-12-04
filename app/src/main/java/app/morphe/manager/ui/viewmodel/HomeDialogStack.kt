@@ -11,12 +11,21 @@ import androidx.compose.runtime.setValue
 import app.morphe.manager.patcher.patch.PatchBundleInfo
 
 /**
- * A dialog of the patch flow, or the information on an installed app the flow can start from.
+ * A dialog of the patch flow, or a page about an app the flow can start from.
  * Each one opened goes over those already open, see [HomeDialogStack].
  */
 sealed interface HomeDialog {
+    /**
+     * A page about an app that a run of the patch flow can start from. The run's dialogs open over
+     * it and leave it in place when the run ends or moves on, so the user comes back to it.
+     */
+    sealed interface Underlay : HomeDialog
+
     /** [token] tells one opening of the app apart from the next, which starts afresh. */
-    data class AppInfo(val packageName: String, val token: Int) : HomeDialog
+    data class AppInfo(val packageName: String, val token: Int) : Underlay
+
+    /** Discover's page about an app, installed or not. [token] as for [AppInfo]. */
+    data class DiscoverApp(val packageName: String, val token: Int) : Underlay
 
     data class NoCompatibleVersions(val packageName: String) : HomeDialog
 
@@ -61,12 +70,12 @@ class HomeDialogStack {
     }
 
     /**
-     * Opens [dialog] as the run's next step, in place of the flow's dialogs over the app
-     * information. They leave under it, which covers them from its first frame, so nothing behind
-     * shows between them.
+     * Opens [dialog] as the run's next step, in place of the flow's dialogs over the pages it may
+     * have started from. They leave under it, which covers them from its first frame, so nothing
+     * behind shows between them.
      */
     fun advanceTo(dialog: HomeDialog) {
-        entries = entries.filterIsInstance<HomeDialog.AppInfo>() + dialog
+        entries = entries.filterIsInstance<HomeDialog.Underlay>() + dialog
     }
 
     fun close(dialog: HomeDialog) {

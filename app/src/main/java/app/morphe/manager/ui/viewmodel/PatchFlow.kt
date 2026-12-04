@@ -224,6 +224,17 @@ class PatchFlow(
         dialogs.closeAll { it is HomeDialog.AppInfo }
     }
 
+    private var discoverAppOpenings = 0
+
+    /** Opens Discover's page about [packageName], which a run can be started from. */
+    fun openDiscoverApp(packageName: String) {
+        dialogs.open(HomeDialog.DiscoverApp(packageName, ++discoverAppOpenings))
+    }
+
+    fun dismissDiscoverApp() {
+        dialogs.closeAll { it is HomeDialog.DiscoverApp }
+    }
+
     /**
      * Show patch dialog.
      *
@@ -601,7 +612,7 @@ class PatchFlow(
     fun handleApkSelection(uri: Uri?) {
         // Nothing picked leaves the run at the dialog the picker was opened from, if any is left
         if (uri == null) {
-            if (dialogs.entries.all { it is HomeDialog.AppInfo }) endRun()
+            if (dialogs.entries.all { it is HomeDialog.Underlay }) endRun()
             return
         }
         scope.launch {
@@ -1301,7 +1312,7 @@ class PatchFlow(
         heldApp?.discard()
         heldApp = null
         session = null
-        dialogs.closeAll { it !is HomeDialog.AppInfo }
+        dialogs.closeAll { it !is HomeDialog.Underlay }
     }
 
     /** Closes every dialog of the flow and gives up the run, for the user to start afresh. */
