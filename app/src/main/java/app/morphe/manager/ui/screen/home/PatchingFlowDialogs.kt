@@ -907,7 +907,7 @@ private val VersionPanelShape = RoundedCornerShape(Defaults.CornerLarge)
  * [header] is usually a [CardHeader].
  */
 @Composable
-private fun VersionPanel(
+internal fun VersionPanel(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
     border: BorderStroke? = CardBorder.neutral,
@@ -942,7 +942,7 @@ private fun VersionPanel(
  * @param contentDescription What a screen reader announces the row as, in place of its texts.
  */
 @Composable
-private fun VersionRow(
+internal fun VersionRow(
     version: String,
     tags: List<VersionTag>,
     modifier: Modifier = Modifier,

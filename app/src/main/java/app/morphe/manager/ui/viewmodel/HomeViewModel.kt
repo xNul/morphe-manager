@@ -399,19 +399,39 @@ class HomeViewModel(
             return // Caller will handle navigation
         }
 
+        if (!canStartPatching(availablePatches, android11BugActive)) return
+        patchFlow.showPatchDialog(packageName)
+    }
+
+    /**
+     * Starts patching [packageName] from Discover, from [sourceUid] at [version] as its picker
+     * settled them, held back by what holds back an app button's run.
+     */
+    fun startDiscoverRun(
+        packageName: String,
+        sourceUid: Int,
+        version: BundledAppTarget?,
+        availablePatches: Int,
+        android11BugActive: Boolean
+    ) {
+        if (!canStartPatching(availablePatches, android11BugActive)) return
+        patchFlow.startDiscoverRun(packageName, sourceUid, version)
+    }
+
+    /** Whether a run can start now, saying why not where it cannot. */
+    private fun canStartPatching(availablePatches: Int, android11BugActive: Boolean): Boolean {
         // Check if patches are being fetched
         if (availablePatches <= 0) {
             messages.show(R.string.home_sources_are_loading)
-            return
+            return false
         }
 
         // Check for Android 11 installation bug
         if (android11BugActive) {
             showAndroid11Dialog = true
-            return
+            return false
         }
-
-        patchFlow.showPatchDialog(packageName)
+        return true
     }
 
     /**

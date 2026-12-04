@@ -266,6 +266,26 @@ class PatchFlow(
     fun repatch(app: InstalledApp) = showPatchDialog(app.originalPackageName, app.trackingKey)
 
     /**
+     * Starts a run for [packageName] from Discover, patched from [sourceUid] at [version], which
+     * Discover's picker settled. Counts as a pick by hand of both, so the run neither asks for a
+     * source nor offers versions of others. A null [version] is a source that takes any version.
+     */
+    fun startDiscoverRun(packageName: String, sourceUid: Int, version: BundledAppTarget?) {
+        session = sessionFor(packageName).let { fresh ->
+            val sourceVersions = fresh.compatibleVersions.filter { it.bundleUid == sourceUid }
+            fresh.copy(
+                bundleUid = sourceUid,
+                compatibleVersions = sourceVersions,
+                recommendedVersion = version?.target ?: sourceVersions.recommended(),
+                selectedVersion = version ?: sourceVersions.recommendedEntry(),
+                versionPicked = true
+            )
+        }
+        patcherProcesses.startAhead()
+        guardPatching { showPatchDialogInternal(packageName) }
+    }
+
+    /**
      * What the run calls [packageName]: the name the sources give it, see
      * [PatchBundleRepository.appDisplayNames], or else the label of the file picked for it, which
      * is at hand before the sources are and names an app they do not.

@@ -1547,6 +1547,17 @@ Details: %2$s"</string>
     <!-- In place of a version, when the sources patch whatever version the app is at -->
     <string name="discover_any_version">Any version</string>
     <string name="discover_unsupported_title">Not available for this device</string>
+    <!-- Discover's picker of the version to patch at and the source to patch from -->
+    <string name="discover_choose_sources">Choose patch source</string>
+    <string name="discover_pick_version">Version</string>
+    <string name="discover_pick_source">Patch source</string>
+    <!-- Marks the newest version the sources patch -->
+    <string name="discover_latest">Latest</string>
+    <!-- Shown once the version or source picked is not the recommended one -->
+    <string name="discover_custom_setup">Custom setup</string>
+    <string name="discover_use_recommended">Use recommended</string>
+    <!-- %1$s is a patch source's name -->
+    <string name="discover_see_source_patches">See the patches from %1$s</string>
     <!-- %1$s lists the kinds of device, such as TV -->
     <string name="discover_unsupported_form_factor">Its sources only patch it for other devices: %1$s</string>
     <!-- %1$d is an Android API level -->

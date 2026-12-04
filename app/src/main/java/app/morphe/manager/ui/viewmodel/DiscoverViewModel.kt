@@ -13,9 +13,11 @@ import app.morphe.manager.domain.discover.DeviceProfile
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
 import app.morphe.manager.domain.discover.DiscoverSort
+import app.morphe.manager.domain.discover.SourceSetupOptions
 import app.morphe.manager.domain.discover.discoverAppDetails
 import app.morphe.manager.domain.discover.discoverApps
 import app.morphe.manager.domain.discover.sortedFor
+import app.morphe.manager.domain.discover.sourceSetupOptions
 import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.domain.repository.SourceMuteRepository
@@ -99,6 +101,16 @@ class DiscoverViewModel(
     fun setSort(sort: DiscoverSort) {
         _sort.value = sort
     }
+
+    /**
+     * The versions and sources [packageName] can be patched with on this device, for the picker,
+     * null while the sources are read or once none of them patches the app anymore.
+     */
+    fun setupOptions(packageName: String): Flow<SourceSetupOptions?> =
+        combine(catalog, versionCatalog.compatibleVersions) { catalog, versions ->
+            val app = catalog?.apps?.firstOrNull { it.packageName == packageName } ?: return@combine null
+            sourceSetupOptions(app, catalog.info, versions[packageName].orEmpty(), device)
+        }.flowOn(Dispatchers.Default)
 
     /**
      * The patches each of [app]'s sources has for it, as its page lists them all. Only the app's
