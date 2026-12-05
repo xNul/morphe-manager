@@ -14,7 +14,7 @@ import com.aurora.gplayapi.model.App
  * are empty.
  *
  * @param description The listing's full description, as plain text.
- * @param screenshots Links to the screenshots, in Play's order.
+ * @param screenshots Links to the screenshots, in Play's order, each once.
  * @param rating The average rating as Play rounds it, such as "4.0", empty when unrated.
  * @param downloads The download count as Play words it, such as "5B+".
  * @param updated When the listing was last updated, as Play dates it.
@@ -44,9 +44,30 @@ fun playListing(app: App): PlayListing = PlayListing(
     name = app.displayName,
     developer = app.developerName,
     description = HtmlCompat.fromHtml(app.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim(),
-    screenshots = app.screenshots.map { it.url }.filter { it.isNotBlank() }.map { "$it=h$SCREENSHOT_HEIGHT_PX" },
+    // Some listings repeat a screenshot, which is shown once
+    screenshots = app.screenshots.map { it.url }.filter { it.isNotBlank() }.distinct().map { "$it=h$SCREENSHOT_HEIGHT_PX" },
     rating = app.labeledRating.takeIf { app.rating.average > 0f }.orEmpty(),
     downloads = app.downloadString,
     updated = app.updatedOn,
     contentRating = app.contentRating.title
 )
+
+/**
+ * An app a Google Play search found, with [app], the app as Discover lists it, when the sources
+ * patch it.
+ */
+@Immutable
+data class PlayResult(val listing: PlayListing, val app: DiscoverApp?)
+
+/**
+ * What Google Play [found] for a search beyond the apps it [shown] already, in Play's order. An
+ * app in [catalogue] the search by name missed, such as one found by what it does, keeps its
+ * patches.
+ */
+fun playResults(found: List<PlayListing>, shown: List<DiscoverApp>, catalogue: List<DiscoverApp>): List<PlayResult> {
+    val shownPackages = shown.mapTo(HashSet()) { it.packageName }
+    val byPackage = catalogue.associateBy { it.packageName }
+    return found
+        .filter { it.packageName !in shownPackages }
+        .map { PlayResult(listing = it, app = byPackage[it.packageName]) }
+}

@@ -25,7 +25,7 @@ class PlayListingTest {
         displayName = "Example",
         developerName = "Example Inc.",
         description = "Share what&#39;s new.<br><br>Follow friends &amp; family.",
-        screenshots = listOf(Artwork(url = "https://play-lh.example/a"), Artwork(url = ""), Artwork(url = "https://play-lh.example/b")),
+        screenshots = listOf("a", "", "b", "a").map { Artwork(url = if (it.isEmpty()) "" else "https://play-lh.example/$it") },
         rating = Rating(average = 4.21f),
         labeledRating = "4.2",
         downloadString = "1M+",
@@ -39,7 +39,7 @@ class PlayListingTest {
     }
 
     @Test
-    fun `screenshots keep Play's order, skip empty links and are asked for at one height`() {
+    fun `screenshots keep Play's order, skip empty and repeated links and are asked for at one height`() {
         assertEquals(
             listOf("https://play-lh.example/a=h720", "https://play-lh.example/b=h720"),
             playListing(app).screenshots
@@ -58,5 +58,25 @@ class PlayListingTest {
         assertEquals("https://play.google.com/store/apps/details?id=com.example.app", listing.playUrl)
         assertEquals(listOf("Example", "Example Inc.", "1M+", "Nov 23, 2026", "Teen"),
             listOf(listing.name, listing.developer, listing.downloads, listing.updated, listing.contentRating))
+    }
+
+    @Test
+    fun `a search on Play leaves out what is shown already and keeps the patches of what it adds`() {
+        fun listing(packageName: String) = playListing(app.copy(packageName = packageName))
+        fun discoverApp(packageName: String) = DiscoverApp(
+            packageName = packageName, name = packageName, gradientColors = null, description = null,
+            sources = listOf(DiscoverSource(uid = 1, name = "Source", patchCount = 3)), installedApp = null
+        )
+        val shown = listOf(discoverApp("com.shown"))
+        val catalogue = shown + discoverApp("com.patched")
+
+        val results = playResults(
+            found = listOf(listing("com.unpatched"), listing("com.shown"), listing("com.patched")),
+            shown = shown,
+            catalogue = catalogue
+        )
+
+        assertEquals(listOf("com.unpatched", "com.patched"), results.map { it.listing.packageName })
+        assertEquals(listOf(null, catalogue[1]), results.map { it.app })
     }
 }

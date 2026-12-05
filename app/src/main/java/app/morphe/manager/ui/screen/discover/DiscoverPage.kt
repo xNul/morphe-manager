@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.morphe.manager.R
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverSort
+import app.morphe.manager.domain.discover.PlayListing
+import app.morphe.manager.domain.discover.playResults
 import app.morphe.manager.domain.discover.searchedFor
 import app.morphe.manager.ui.screen.home.AppCardContent
 import app.morphe.manager.ui.screen.home.AppCardLayout
@@ -50,18 +52,22 @@ import org.koin.androidx.compose.koinViewModel
 /** Cards shown while the sources are read, enough to fill a phone's screen. */
 private const val LOADING_CARD_COUNT = 5
 
+/** Cards shown while Google Play is searched, under the apps found already. */
+private const val PLAY_LOADING_CARD_COUNT = 2
+
 /**
- * The Discover page of the main screen, where the apps the sources patch are found, installed or not.
+ * The Discover page of the main screen, where the apps the sources patch are found, installed or
+ * not, and searching finds any app on Google Play too.
  *
  * @param bottomBarHeight Height of the navigation floating over the page's lower edge, left clear at
  *   the end of its scroll.
- * @param onAppClick Opens an app, as tapping it on the Apps tab does.
+ * @param onAppClick Opens the page about the app by this package.
  * @param onHeaderHeightChange Told the header's height, for what floats over the page below it.
  */
 @Composable
 fun DiscoverPage(
     bottomBarHeight: Dp,
-    onAppClick: (DiscoverApp) -> Unit,
+    onAppClick: (packageName: String) -> Unit,
     modifier: Modifier = Modifier,
     onHeaderHeightChange: (Dp) -> Unit = {},
     viewModel: DiscoverViewModel = koinViewModel()
@@ -73,6 +79,9 @@ fun DiscoverPage(
     // Registered inside the page so it outranks the main screen's own back handling
     SearchFieldBackHandler(search)
     LaunchedEffect(search.isFiltering) { viewModel.setSearching(search.isFiltering) }
+    LaunchedEffect(search.query, search.isFiltering) {
+        viewModel.searchPlay(if (search.isFiltering) search.query else "")
+    }
 
     var showCommunityNotice by rememberSaveable { mutableStateOf(false) }
     val requestUrl = remember(search.query) { communityRequestUrl(search.query) }
@@ -83,6 +92,18 @@ fun DiscoverPage(
 
     val ready = state as? DiscoverState.Ready
     val shownApps = remember(ready, search.query, sort) { ready?.apps?.searchedFor(search.query, sort) }
+
+    // Google Play is searched once typing pauses; until it answers for what is typed now, it is looking
+    val playEnabled by viewModel.playEnabled.collectAsStateWithLifecycle()
+    val playSearch by viewModel.playSearch.collectAsStateWithLifecycle()
+    val searchingPlay = search.isFiltering && playEnabled
+    val playAnswer = playSearch?.takeIf { searchingPlay && it.query == search.query.trim() }
+    val playLooking = searchingPlay && playAnswer == null
+    // An answer of nothing, as when Play cannot be reached, leaves the apps found here alone
+    val playFound = remember(playAnswer, shownApps, ready) {
+        playAnswer?.apps?.let { playResults(it, shownApps.orEmpty(), ready?.apps.orEmpty()) }.orEmpty()
+    }
+    val playShown = playLooking || playFound.isNotEmpty()
 
     PinnedHeaderPage(
         header = {
@@ -115,7 +136,8 @@ fun DiscoverPage(
                     AppLoadingCard(gradientColors = AppCardColorDefaults.defaultGradientColors)
                 }
 
-                is DiscoverState.Ready -> if (shown.apps.isEmpty()) {
+                // With no sources, a search still finds apps on Google Play
+                is DiscoverState.Ready -> if (shown.apps.isEmpty() && !searchingPlay) {
                     item(key = "empty") {
                         EmptyState(
                             message = stringResource(R.string.discover_empty),
@@ -125,7 +147,8 @@ fun DiscoverPage(
                         )
                     }
                 } else {
-                    item(key = "all_apps") {
+                    // A search only Google Play finds apps for starts with them
+                    if (!shownApps.isNullOrEmpty() || !playShown) item(key = "all_apps") {
                         AllAppsHeader(
                             sort = sort,
                             // While searching, how many apps it finds, as the search field covers the title
@@ -133,6 +156,7 @@ fun DiscoverPage(
                             onSortChange = viewModel::setSort
                         )
                     }
+                    // Still offered over what Google Play finds, as none of that can be patched yet
                     if (shownApps.isNullOrEmpty()) item(key = "no_results") {
                         EmptyState(
                             message = stringResource(R.string.discover_no_results, search.query),
@@ -149,9 +173,30 @@ fun DiscoverPage(
                     items(shownApps.orEmpty(), key = { it.packageName }) { app ->
                         DiscoverAppCard(
                             app = app,
-                            onClick = { onAppClick(app) },
+                            onClick = { onAppClick(app.packageName) },
                             modifier = Modifier.animateItem()
                         )
+                    }
+
+                    if (playShown) item(key = "play_header") {
+                        Text(
+                            text = stringResource(R.string.discover_on_google_play),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .semantics { heading() }
+                                .animateItem()
+                        )
+                    }
+                    if (playLooking) items(PLAY_LOADING_CARD_COUNT, key = { "play_loading_$it" }) {
+                        AppLoadingCard(gradientColors = AppCardColorDefaults.defaultGradientColors)
+                    }
+                    items(playFound, key = { "play_${it.listing.packageName}" }) { result ->
+                        val modifier = Modifier.animateItem()
+                        val onClick = { onAppClick(result.listing.packageName) }
+                        // An app the sources patch shows its patches wherever it is found
+                        result.app?.let { DiscoverAppCard(app = it, onClick = onClick, modifier = modifier) }
+                            ?: PlayAppCard(listing = result.listing, onClick = onClick, modifier = modifier)
                     }
                 }
             }
@@ -183,6 +228,29 @@ private fun AllAppsHeader(sort: DiscoverSort, resultCount: Int?, onSortChange: (
                 )
             }
         }
+    }
+}
+
+/** An app only Google Play lists, on the same card as the others: who makes it and its rating. */
+@Composable
+private fun PlayAppCard(listing: PlayListing, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    AppCardLayout(
+        modifier = modifier,
+        gradientColors = AppCardColorDefaults.defaultGradientColors,
+        onClick = onClick
+    ) {
+        AppCardContent(
+            packageName = listing.packageName,
+            packageInfo = null,
+            displayName = listing.name,
+            subtitle = AppCardLine(
+                listOfNotNull(
+                    listing.developer.ifBlank { null },
+                    listing.rating.ifBlank { null }?.let { stringResource(R.string.discover_rating_stars, it) }
+                ).joinToString(" · ")
+            ),
+            preferredSource = AppDataSource.INSTALLED
+        )
     }
 }
 

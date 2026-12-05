@@ -953,7 +953,7 @@ Uninstalling will permanently erase all app data"</string>
     <string name="settings_appearance_more_apps_card">More apps card</string>
     <string name="settings_appearance_more_apps_card_description">Shows a card under the apps leading to community patches</string>
     <string name="settings_appearance_discover_google_play">Google Play in Discover</string>
-    <string name="settings_appearance_discover_google_play_description">Shows screenshots, descriptions and ratings from Google Play. Google sees which apps you look at</string>
+    <string name="settings_appearance_discover_google_play_description">Searches Google Play too, and shows screenshots, descriptions and ratings from it. Google sees what you search for and which apps you look at</string>
     <string name="settings_appearance_games_button">Games button</string>
     <string name="settings_appearance_games_button_description">Shows a button to the mini-games while patching and on the result</string>
     <string name="settings_appearance_app_card_colors">Card colors</string>
@@ -1540,7 +1540,7 @@ Details: %2$s"</string>
     <string name="discover_sort_best_match">Best match</string>
     <string name="discover_search">Search apps</string>
     <!-- %1$s is what was searched for -->
-    <string name="discover_no_results">No apps for \"%1$s\" yet</string>
+    <string name="discover_no_results">No patches for \"%1$s\" yet</string>
     <string name="discover_no_results_description">Ask the community for patches for it</string>
     <string name="discover_request_patches">Request patches</string>
     <!-- Under an app's name on Discover: its patches, then its sources or the one source it has -->
@@ -1593,6 +1593,13 @@ Details: %2$s"</string>
     <string name="discover_updated">Updated</string>
     <string name="discover_content_rating">Content rating</string>
     <string name="discover_view_on_google_play">View on Google Play</string>
+    <!-- Heading over the apps a Discover search finds on Google Play, under those the sources patch -->
+    <string name="discover_on_google_play">On Google Play</string>
+    <!-- An app's rating on its card, such as "4.5 ★" -->
+    <string name="discover_rating_stars">%1$s ★</string>
+    <!-- On the page of an app none of the user's sources patch -->
+    <string name="discover_not_patched_title">No patches yet</string>
+    <string name="discover_not_patched">None of your sources patch this app</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>
     <string name="settings_section_updates">Updates</string>
