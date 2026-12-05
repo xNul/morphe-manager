@@ -3,6 +3,16 @@ tap:Discover
 see:All apps
 tap:A–Z
 tap:Patches
+tap:Search apps
+type:you
+see:2 apps
+see:Best match
+see:YouTube Music
+type:zz
+see:Request patches
+back
+back
+see:All apps
 tap:YouTube
 see:Patch and install
 tap:See all patches
