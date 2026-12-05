@@ -164,6 +164,63 @@ class DiscoverCatalogTest {
         assertEquals(listOf("c", "b", "a.first", "z.second"), listed.sortedFor(DiscoverSort.NAME).map { it.packageName })
     }
 
+    private val searchable = listOf(
+        discoverApp("com.instagram.android", "Instagram", 10),
+        discoverApp("com.instagram.lite", "Instagram Lite", 30),
+        discoverApp("com.example.gram", "Telegram", 50),
+        discoverApp("io.insta.tools", "Story Tools", 5),
+        discoverApp("com.reddit.frontpage", "Reddit", 40)
+    )
+
+    @Test
+    fun `a search keeps the apps whose name or package matches, ignoring case`() {
+        assertEquals(
+            setOf("com.instagram.android", "com.instagram.lite", "io.insta.tools"),
+            searchable.searchedFor("INSTA", DiscoverSort.PATCHES).map { it.packageName }.toSet()
+        )
+        assertTrue(searchable.searchedFor("nothing like it", DiscoverSort.PATCHES).isEmpty())
+    }
+
+    @Test
+    fun `best match puts the name itself first, then names starting with it, words, anywhere, packages`() {
+        val apps = listOf(
+            discoverApp("com.example.gramfans", "Unrelated", 90),
+            discoverApp("com.example.anywhere", "Supergram", 80),
+            discoverApp("com.example.word", "My Gram Notes", 70),
+            discoverApp("com.example.start", "Gramophone", 60),
+            discoverApp("com.example.gram", "Gram", 1)
+        )
+        assertEquals(
+            listOf("com.example.gram", "com.example.start", "com.example.word", "com.example.anywhere", "com.example.gramfans"),
+            apps.searchedFor("gram", DiscoverSort.BEST_MATCH).map { it.packageName }
+        )
+    }
+
+    @Test
+    fun `apps matching as closely keep the order of patches`() {
+        assertEquals(
+            listOf("com.instagram.lite", "com.instagram.android", "io.insta.tools"),
+            searchable.searchedFor("insta", DiscoverSort.BEST_MATCH).map { it.packageName }
+        )
+    }
+
+    @Test
+    fun `any other sort orders the matches as it orders the whole list`() {
+        assertEquals(
+            listOf("com.instagram.lite", "com.instagram.android", "io.insta.tools"),
+            searchable.searchedFor("insta", DiscoverSort.PATCHES).map { it.packageName }
+        )
+        assertEquals(
+            listOf("com.instagram.android", "com.instagram.lite", "io.insta.tools"),
+            searchable.searchedFor("insta", DiscoverSort.NAME).map { it.packageName }
+        )
+    }
+
+    @Test
+    fun `an empty search is the whole list`() {
+        assertEquals(searchable.sortedFor(DiscoverSort.NAME), searchable.searchedFor("  ", DiscoverSort.NAME))
+    }
+
     private fun discoverApp(packageName: String, name: String, patches: Int) = DiscoverApp(
         packageName = packageName,
         name = name,

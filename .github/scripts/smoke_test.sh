@@ -3,7 +3,8 @@
 #
 # Usage: smoke_test.sh <apk> <output dir> [step ...]
 #   A step is "tap:<text>" (taps the first element whose text or content description is <text>),
-#   "see:<text>" (fails unless such an element is on screen) or "back". An element below the
+#   "see:<text>" (fails unless such an element is on screen), "type:<text>" (types into the field
+#   in focus) or "back". An element below the
 #   fold is scrolled to, so a step does not depend on the size of the screen.
 #   A screenshot is saved after launch and after every step.
 #
@@ -142,6 +143,10 @@ for step in "$@"; do
             ;;
         see:*)
             wait_for_element "${step#see:}" > /dev/null || fail "nothing on screen reads '${step#see:}'"
+            ;;
+        type:*)
+            # input text takes a space as %s
+            adb shell input text "$(printf '%s' "${step#type:}" | sed 's/ /%s/g')"
             ;;
         back)
             adb shell input keyevent KEYCODE_BACK

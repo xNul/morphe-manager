@@ -48,6 +48,9 @@ data class DiscoverApp(
 
 /** How Discover's list of apps is ordered. */
 enum class DiscoverSort {
+    /** How closely an app matches a search, offered only while searching, see [searchedFor]. */
+    BEST_MATCH,
+
     /** Most patches first. */
     PATCHES,
 
@@ -101,11 +104,42 @@ fun discoverApps(
     }
 }
 
-/** [this] in [sort]'s order, ties broken by name and then by package so the order never shuffles. */
+/**
+ * [this] in [sort]'s order, ties broken by name and then by package so the order never shuffles.
+ * Best match has no order of its own outside a search, so it leaves the list as patches orders it.
+ */
 fun List<DiscoverApp>.sortedFor(sort: DiscoverSort): List<DiscoverApp> {
     val byName = compareBy<DiscoverApp, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.packageName }
     return when (sort) {
-        DiscoverSort.PATCHES -> sortedWith(compareByDescending<DiscoverApp> { it.maxPatchCount }.then(byName))
+        DiscoverSort.BEST_MATCH, DiscoverSort.PATCHES ->
+            sortedWith(compareByDescending<DiscoverApp> { it.maxPatchCount }.then(byName))
         DiscoverSort.NAME -> sortedWith(byName)
     }
+}
+
+/**
+ * The apps matching [query] by name or package, ignoring case. In [DiscoverSort.BEST_MATCH] they
+ * come closest match first: the name itself, then names starting with the query, then a word of
+ * the name starting with it, then the query anywhere in the name, then in the package, each group
+ * in the order of patches. Any other [sort] orders them as it orders the whole list.
+ */
+fun List<DiscoverApp>.searchedFor(query: String, sort: DiscoverSort): List<DiscoverApp> {
+    val wanted = query.trim()
+    if (wanted.isEmpty()) return sortedFor(sort)
+
+    fun closeness(app: DiscoverApp): Int? {
+        val name = app.name
+        return when {
+            name.equals(wanted, ignoreCase = true) -> 0
+            name.startsWith(wanted, ignoreCase = true) -> 1
+            name.split(' ', '-', '_', '.').any { it.startsWith(wanted, ignoreCase = true) } -> 2
+            name.contains(wanted, ignoreCase = true) -> 3
+            app.packageName.contains(wanted, ignoreCase = true) -> 4
+            else -> null
+        }
+    }
+
+    val matches = sortedFor(sort).mapNotNull { app -> closeness(app)?.let { app to it } }
+    return if (sort == DiscoverSort.BEST_MATCH) matches.sortedBy { it.second }.map { it.first }
+    else matches.map { it.first }
 }

@@ -113,6 +113,20 @@ class DiscoverViewModel(
         _sort.value = sort
     }
 
+    // The order picked before a search, which the end of the search goes back to
+    private var sortBeforeSearch = DiscoverSort.PATCHES
+
+    /** Orders by best match while a search runs, and by the order picked before it once it ends. */
+    fun setSearching(searching: Boolean) {
+        val current = _sort.value
+        if (searching && current != DiscoverSort.BEST_MATCH) {
+            sortBeforeSearch = current
+            _sort.value = DiscoverSort.BEST_MATCH
+        } else if (!searching && current == DiscoverSort.BEST_MATCH) {
+            _sort.value = sortBeforeSearch
+        }
+    }
+
     /**
      * The versions and sources [packageName] can be patched with on this device, for the picker,
      * null while the sources are read or once none of them patches the app anymore.

@@ -1534,6 +1534,13 @@ Details: %2$s"</string>
     <!-- Orders the Discover list can be put in: most patches first, or by name -->
     <string name="discover_sort_patches">Patches</string>
     <string name="discover_sort_name">A–Z</string>
+    <!-- Order of the apps by how closely they match a search, offered only while searching -->
+    <string name="discover_sort_best_match">Best match</string>
+    <string name="discover_search">Search apps</string>
+    <!-- %1$s is what was searched for -->
+    <string name="discover_no_results">No apps for \"%1$s\" yet</string>
+    <string name="discover_no_results_description">Ask the community for patches for it</string>
+    <string name="discover_request_patches">Request patches</string>
     <!-- Under an app's name on Discover: its patches, then its sources or the one source it has -->
     <string name="discover_app_details" translatable="false">%1$s · %2$s</string>
     <!-- Discover's page about an app -->
