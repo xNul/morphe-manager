@@ -239,7 +239,16 @@ private fun DialogHostScope.PatchFlowDialog(
                     patchesSourceUid = null
                     showAllPatches = true
                 },
-                onRequestPatches = openRequest
+                onRequestPatches = openRequest,
+                onAddSource = { source ->
+                    homeViewModel.handleDeepLinkAddSource(
+                        MainViewModel.DeepLinkSource(
+                            url = source.repositoryUrl,
+                            name = source.name,
+                            scope = SourceScope.fromLink(app = dialog.packageName, appName = details?.app?.name)
+                        )
+                    )
+                }
             )
 
             DialogHost(visible = showCommunityNotice) {

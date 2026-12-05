@@ -15,23 +15,20 @@ class DiscoverHomeTest {
         rating = "", downloads = "", updated = "", contentRating = "", category = category
     )
 
-    private fun app(packageName: String, patches: Int) = DiscoverApp(
+    private fun app(packageName: String, patches: Int, category: String? = null, installs: Long? = null) = DiscoverApp(
         packageName = packageName, name = packageName, gradientColors = null, description = null,
-        sources = listOf(DiscoverSource(uid = 1, name = "Source", patchCount = patches)), installedApp = null
+        sources = listOf(DiscoverSource(uid = 1, name = "Source", patchCount = patches)), installedApp = null,
+        category = category, installs = installs
     )
 
     private val categories = mapOf("SOCIAL" to "Social", "VIDEO_PLAYERS" to "Video Players & Editors", "TOOLS" to "Tools")
 
     @Test
-    fun `the most patched apps lead, then patched apps by category, fuller rows and more patches first, then Play's rows`() {
+    fun `featured and most patched apps lead, then the index's categories, fuller rows and popular apps first, then Play's rows`() {
         val catalogue = listOf(
-            app("social.a", 3), app("social.b", 9), app("video.a", 5), app("video.b", 1), app("video.c", 2),
-            app("tools.only", 4), app("not.on.play", 7)
-        )
-        val listings = mapOf(
-            "social.a" to listing("social.a", "SOCIAL"), "social.b" to listing("social.b", "SOCIAL"),
-            "video.a" to listing("video.a", "VIDEO_PLAYERS"), "video.b" to listing("video.b", "VIDEO_PLAYERS"),
-            "video.c" to listing("video.c", "VIDEO_PLAYERS"), "tools.only" to listing("tools.only", "TOOLS")
+            app("social.a", 3, "Social", 10), app("social.b", 9, "Social", 5),
+            app("video.a", 5, "Video", 1), app("video.b", 1, "Video", 300), app("video.c", 2, "Video", null),
+            app("tools.only", 4, "Tools", 7), app("no.category", 7, null, 9)
         )
         val home = PlayHome(
             rows = listOf(
@@ -41,19 +38,25 @@ class DiscoverHomeTest {
             categories = categories
         )
 
-        val rows = discoverHome(catalogue, listings, home)
+        val rows = discoverHome(catalogue, featured = listOf("video.b", "not.listed"), home = home)
 
-        assertEquals(listOf("most_patches", "patched_VIDEO_PLAYERS", "patched_SOCIAL", "top_free"), rows.map { it.id })
-        assertEquals(listOf(null, "Video Players & Editors", "Social", null), rows.map { it.title })
-        assertEquals(listOf(true, true, true, false), rows.map { it.patched })
-        // Every patched app, one Play has no listing of under the name the sources give it
+        assertEquals(listOf("featured", "most_patches", "patched_Video", "patched_Social", "top_free"), rows.map { it.id })
+        assertEquals(listOf(null, null, "Video", "Social", null), rows.map { it.title })
+        assertEquals(listOf(true, true, true, true, false), rows.map { it.patched })
+        assertEquals(listOf("video.b"), rows[0].apps.map { it.listing.packageName })
         assertEquals(
-            listOf("social.b", "not.on.play", "video.a", "tools.only", "social.a", "video.c", "video.b"),
-            rows[0].apps.map { it.listing.packageName }
+            listOf("social.b", "no.category", "video.a", "tools.only", "social.a", "video.c", "video.b"),
+            rows[1].apps.map { it.listing.packageName }
         )
-        assertEquals(listOf("video.a", "video.c", "video.b"), rows[1].apps.map { it.listing.packageName })
+        // Most installed first, an app with no count last
+        assertEquals(listOf("video.b", "video.a", "video.c"), rows[2].apps.map { it.listing.packageName })
         // An app of Play's row the sources patch keeps its patches
-        assertEquals(listOf(catalogue[0], null), rows[3].apps.map { it.app })
+        assertEquals(listOf(catalogue[0], null), rows[4].apps.map { it.app })
+        // Without Play, the patched rows alone
+        assertEquals(
+            listOf("most_patches", "patched_Video", "patched_Social"),
+            discoverHome(catalogue, featured = emptyList(), home = null).map { it.id }
+        )
     }
 
     @Test

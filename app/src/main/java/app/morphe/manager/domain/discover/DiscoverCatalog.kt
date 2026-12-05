@@ -23,12 +23,32 @@ data class DiscoverSource(
 )
 
 /**
- * An app Discover lists: one the sources patch, whether or not it is installed.
+ * A community source that patches an app, which the user has not added, as the community patches
+ * index lists it.
+ *
+ * @param repositoryUrl The repository's page, which adding the source starts from.
+ * @param patches Its patches for the app.
+ */
+@Immutable
+data class CommunitySource(
+    val repositoryUrl: String,
+    val name: String,
+    val stars: Int,
+    val updatedAt: Long?,
+    val patches: List<IndexPatch>
+)
+
+/**
+ * An app Discover lists: one the sources patch, the user's or the community's, whether or not it
+ * is installed.
  *
  * @param gradientColors The app's card colors from the color its sources give it, null for the default.
  * @param description What the app is, as its sources describe it, null when none does.
- * @param sources The sources that patch it, most patches first.
+ * @param sources The added sources that patch it, most patches first.
  * @param installedApp A patched install of it the manager tracks, which the Apps tab manages.
+ * @param communitySources The community sources not added that patch it, most patches first.
+ * @param category The community patches index's group for the app, such as "Video".
+ * @param installs How many times Google Play counts it installed, null when unknown.
  */
 @Immutable
 data class DiscoverApp(
@@ -37,19 +57,29 @@ data class DiscoverApp(
     val gradientColors: List<Color>?,
     val description: String?,
     val sources: List<DiscoverSource>,
-    val installedApp: InstalledApp?
+    val installedApp: InstalledApp?,
+    val communitySources: List<CommunitySource> = emptyList(),
+    val category: String? = null,
+    val installs: Long? = null
 ) {
     /**
      * The most patches any one source has for the app. Sources are not added up, as the same
      * patch often comes from several of them under names of their own.
      */
-    val maxPatchCount: Int get() = sources.maxOfOrNull { it.patchCount } ?: 0
+    val maxPatchCount: Int
+        get() = maxOf(sources.maxOfOrNull { it.patchCount } ?: 0, communitySources.maxOfOrNull { it.patches.size } ?: 0)
+
+    /** How many sources patch it, added or not. */
+    val sourceCount: Int get() = sources.size + communitySources.size
 }
 
 /** How Discover's list of apps is ordered. */
 enum class DiscoverSort {
     /** How closely an app matches a search, offered only while searching, see [searchedFor]. */
     BEST_MATCH,
+
+    /** Most installed on Google Play first, as the community patches index counts them. */
+    POPULAR,
 
     /** Most patches first. */
     PATCHES,
@@ -105,6 +135,65 @@ fun discoverApps(
 }
 
 /**
+ * [apps] with what the community patches [index] adds: the community sources each app has that
+ * the user has not added, and the apps only they patch. A source is taken as added when its
+ * repository is one of [addedRepositories]; one [blocked] names is left out, as the Sources tab
+ * leaves it out.
+ *
+ * @param addedRepositories The repository pages of the added sources, in lower case.
+ * @param installedApps The patched installs the manager tracks, matched to an app by its original package.
+ */
+fun withIndex(
+    apps: List<DiscoverApp>,
+    index: PatchIndex?,
+    addedRepositories: Set<String>,
+    blocked: (repositoryKey: String) -> Boolean,
+    installedApps: List<InstalledApp>
+): List<DiscoverApp> {
+    if (index == null) return apps
+    val communityByPackage = mutableMapOf<String, MutableList<CommunitySource>>()
+    index.sources.forEach { source ->
+        val url = source.repositoryUrl ?: return@forEach
+        if (url.lowercase() in addedRepositories || blocked(source.repositoryKey)) return@forEach
+        source.patchesByApp.forEach { (packageName, patches) ->
+            communityByPackage.getOrPut(packageName) { mutableListOf() } +=
+                CommunitySource(url, source.name, source.stars, source.updatedAt, patches)
+        }
+    }
+    val byPatches = compareByDescending<CommunitySource> { it.patches.size }.thenByDescending { it.stars }
+
+    val known = apps.associateBy { it.packageName }
+    val installedByPackage = installedApps.groupBy { it.originalPackageName }
+    val merged = apps.map { app ->
+        val listed = index.apps[app.packageName]
+        app.copy(
+            communitySources = communityByPackage[app.packageName].orEmpty().sortedWith(byPatches),
+            description = app.description ?: listed?.description,
+            category = listed?.category,
+            installs = listed?.installs
+        )
+    }
+    val added = communityByPackage
+        .filterKeys { it !in known }
+        .mapNotNull { (packageName, community) ->
+            // An app only named by patches, which the index has no listing of, has no name to show
+            val listed = index.apps[packageName] ?: return@mapNotNull null
+            DiscoverApp(
+                packageName = packageName,
+                name = listed.name,
+                gradientColors = null,
+                description = listed.description,
+                sources = emptyList(),
+                installedApp = installedByPackage[packageName]?.minByOrNull { it.isClone },
+                communitySources = community.sortedWith(byPatches),
+                category = listed.category,
+                installs = listed.installs
+            )
+        }
+    return merged + added
+}
+
+/**
  * [this] in [sort]'s order, ties broken by name and then by package so the order never shuffles.
  * Best match has no order of its own outside a search, so it leaves the list as patches orders it.
  */
@@ -113,6 +202,8 @@ fun List<DiscoverApp>.sortedFor(sort: DiscoverSort): List<DiscoverApp> {
     return when (sort) {
         DiscoverSort.BEST_MATCH, DiscoverSort.PATCHES ->
             sortedWith(compareByDescending<DiscoverApp> { it.maxPatchCount }.then(byName))
+        DiscoverSort.POPULAR ->
+            sortedWith(compareByDescending<DiscoverApp> { it.installs ?: -1L }.thenByDescending { it.maxPatchCount }.then(byName))
         DiscoverSort.NAME -> sortedWith(byName)
     }
 }
