@@ -32,6 +32,8 @@ import app.morphe.manager.patcher.patch.PatchBundleInfo
 import app.morphe.manager.patcher.patch.PatchInfo
 import app.morphe.manager.util.PM
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,11 +41,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -57,10 +62,33 @@ sealed interface DiscoverState {
     data class Ready(val apps: List<DiscoverApp>) : DiscoverState
 }
 
+/**
+ * What Discover's page about an app shows: the app as the sources patch it, or, when none does,
+ * the app as Google Play lists it alone.
+ */
+sealed interface DiscoverAppPage {
+    /** The sources are still being read. */
+    data object Loading : DiscoverAppPage
+
+    data class Patched(val details: DiscoverAppDetails) : DiscoverAppPage
+
+    /** No source patches the app, which only its Google Play listing tells about. */
+    data object NotPatched : DiscoverAppPage
+}
+
+/**
+ * What Google Play found for [query], null [apps] when it cannot be reached or the user turned it
+ * off.
+ */
+data class PlaySearch(val query: String, val apps: List<PlayListing>?)
+
 /** The apps the sources patch, with the source information they were read from. */
 private class DiscoverCatalog(val info: Map<Int, PatchBundleInfo.Global>, val apps: List<DiscoverApp>)
 
-/** Lists the apps the added sources patch, for the Discover page and its page about each app. */
+/**
+ * Lists the apps the added sources patch, and those Google Play finds, for the Discover page and
+ * its page about each app.
+ */
 class DiscoverViewModel(
     patchBundleRepository: PatchBundleRepository,
     sourceMuteRepository: SourceMuteRepository,
@@ -131,6 +159,28 @@ class DiscoverViewModel(
         }
     }
 
+    /** Whether Discover asks Google Play about apps, which the user can turn off. */
+    val playEnabled: StateFlow<Boolean> = playStore.enabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val playQuery = MutableStateFlow("")
+
+    /**
+     * What Google Play found for the last search, which follows the one typed once typing pauses,
+     * so Play is not asked about every letter. Null before any search.
+     */
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    val playSearch: StateFlow<PlaySearch?> = playQuery
+        .debounce(PLAY_SEARCH_DELAY_MS)
+        .distinctUntilChanged()
+        .mapLatest { query -> if (query.isEmpty()) null else PlaySearch(query, playStore.search(query)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Searches Google Play for [query] too, or stops when it is empty. */
+    fun searchPlay(query: String) {
+        playQuery.value = query.trim()
+    }
+
     /**
      * The versions and sources [packageName] can be patched with on this device, for the picker,
      * null while the sources are read or once none of them patches the app anymore.
@@ -171,18 +221,22 @@ class DiscoverViewModel(
         }.toMap()
     }
 
-    /**
-     * What the page about [packageName] shows, null while the sources are read or once none of
-     * them patches the app anymore.
-     */
-    fun appDetails(packageName: String): Flow<DiscoverAppDetails?> =
+    /** What the page about [packageName] shows, which follows the sources as they change. */
+    fun appPage(packageName: String): Flow<DiscoverAppPage> =
         combine(catalog, versionCatalog.compatibleVersions) { catalog, versions ->
-            val app = catalog?.apps?.firstOrNull { it.packageName == packageName } ?: return@combine null
-            discoverAppDetails(
-                app = app,
-                info = catalog.info,
-                versions = versions[packageName].orEmpty(),
-                device = device
+            if (catalog == null) return@combine DiscoverAppPage.Loading
+            val app = catalog.apps.firstOrNull { it.packageName == packageName }
+                ?: return@combine DiscoverAppPage.NotPatched
+            DiscoverAppPage.Patched(
+                discoverAppDetails(
+                    app = app,
+                    info = catalog.info,
+                    versions = versions[packageName].orEmpty(),
+                    device = device
+                )
             )
         }.flowOn(Dispatchers.Default)
 }
+
+/** How long typing pauses before Google Play is searched for what was typed. */
+private const val PLAY_SEARCH_DELAY_MS = 500L

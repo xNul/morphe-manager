@@ -193,8 +193,9 @@ private fun DialogHostScope.PatchFlowDialog(
 
         is HomeDialog.DiscoverApp -> {
             val discoverViewModel: DiscoverViewModel = koinViewModel()
-            val details by remember(dialog) { discoverViewModel.appDetails(dialog.packageName) }
-                .collectAsStateWithLifecycle(initialValue = null)
+            val page by remember(dialog) { discoverViewModel.appPage(dialog.packageName) }
+                .collectAsStateWithLifecycle(initialValue = DiscoverAppPage.Loading)
+            val details = (page as? DiscoverAppPage.Patched)?.details
             val setupOptions by remember(dialog) { discoverViewModel.setupOptions(dialog.packageName) }
                 .collectAsStateWithLifecycle(initialValue = null)
             val playListing by remember(dialog) { discoverViewModel.playListing(dialog.packageName) }
@@ -217,8 +218,14 @@ private fun DialogHostScope.PatchFlowDialog(
                 readyOpen = true
             }
 
+            // Patches for an app none of the sources patch are asked for under its name, once it is known
+            var showCommunityNotice by rememberSaveable(dialog.token) { mutableStateOf(false) }
+            val requestUrl = communityRequestUrl(playListing?.name ?: dialog.packageName)
+            val openRequest = rememberOpenCommunityPatches(url = requestUrl, onNoticeNeeded = { showCommunityNotice = true })
+
             DiscoverAppDialog(
-                details = details,
+                packageName = dialog.packageName,
+                page = page,
                 playListing = playListing,
                 onDismiss = flow::dismissDiscoverApp,
                 onPatch = {
@@ -231,8 +238,13 @@ private fun DialogHostScope.PatchFlowDialog(
                 onShowAllPatches = {
                     patchesSourceUid = null
                     showAllPatches = true
-                }
+                },
+                onRequestPatches = openRequest
             )
+
+            DialogHost(visible = showCommunityNotice) {
+                CommunityPatchesNoticeDialog(url = requestUrl, onDismiss = { showCommunityNotice = false })
+            }
 
             DialogHost(target = details?.app?.takeIf { showChooser }) { app ->
                 ChooseSourcesDialog(

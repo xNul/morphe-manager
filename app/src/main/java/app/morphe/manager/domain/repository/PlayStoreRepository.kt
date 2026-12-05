@@ -7,6 +7,7 @@ package app.morphe.manager.domain.repository
 
 import android.os.SystemClock
 import android.util.Log
+import android.util.LruCache
 import app.morphe.manager.domain.discover.PlayListing
 import app.morphe.manager.domain.discover.playListing
 import app.morphe.manager.domain.manager.PreferencesManager
@@ -23,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -32,8 +34,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Play's website, through the same client Aurora Store uses, with no Google account and nothing
  * from Google installed on the device. The user can turn this off, and nothing is asked then.
  *
- * Listings are kept for the run, in the language they were asked in. A listing that could not be
- * fetched is not asked for again for a while, so a list scrolling back does not ask on every pass.
+ * Listings are kept for the run, in the language they were asked in, and so are the last searches.
+ * A listing that could not be fetched is not asked for again for a while, so a list scrolling back
+ * does not ask on every pass.
  */
 class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager) {
     /** Whether Discover asks Google Play about apps, which the user can turn off. */
@@ -48,6 +51,7 @@ class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager)
     private val listings = ConcurrentHashMap<String, PlayListing>()
     private val loads = ConcurrentHashMap<String, Deferred<PlayListing?>>()
     private val failed = FailedUrlCache(retryAfterMillis = 10 * 60_000L, clock = SystemClock::elapsedRealtime)
+    private val searches = LruCache<String, List<PlayListing>>(SEARCHES_KEPT)
 
     /**
      * The listing of [packageName] in the device's language, null when Play has none, cannot be
@@ -69,6 +73,33 @@ class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager)
         }
     }
 
+    /**
+     * The apps Google Play finds for [query], in its order and the device's language, null when
+     * Play cannot be reached or the user turned it off. Each one's listing is kept, so its page
+     * opens with it.
+     */
+    suspend fun search(query: String): List<PlayListing>? {
+        if (!enabled.first()) return null
+        val language = Locale.getDefault().toLanguageTag()
+        val key = "$language/${query.trim().lowercase()}"
+        searches[key]?.let { return it }
+
+        return try {
+            withContext(Dispatchers.IO) {
+                web.search.results(query.trim()).clusters.flatMap { it.apps }
+                    .distinctBy { it.packageName }
+                    .map(::playListing)
+            }
+                .onEach { listings["$language/${it.packageName}"] = it }
+                .also { searches.put(key, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Couldn't search Google Play", e)
+            null
+        }
+    }
+
     private suspend fun fetch(packageName: String, key: String): PlayListing? = try {
         web.apps.details(listOf(packageName)).firstOrNull()?.let(::playListing)
             ?.also { listings[key] = it }
@@ -81,3 +112,6 @@ class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager)
         null
     }
 }
+
+/** How many searches are kept, enough to go back and forth between a few. */
+private const val SEARCHES_KEPT = 10

@@ -45,6 +45,7 @@ import app.morphe.manager.ui.screen.shared.*
 import app.morphe.manager.ui.theme.ThemeTraitsDefaults
 import app.morphe.manager.util.AppCardColorDefaults
 import app.morphe.manager.util.AppDataSource
+import app.morphe.manager.ui.viewmodel.DiscoverAppPage
 import app.morphe.manager.util.withVersionPrefix
 import app.morphe.patcher.patch.FormFactor
 import coil.compose.AsyncImage
@@ -53,28 +54,33 @@ import com.composables.icons.materialsymbols.rounded.*
 
 /**
  * Discover's page about an app: what it is, the patches its sources have for it, and whether this
- * device can have them, with the way to patch it, or to open it in the Apps tab once it is.
+ * device can have them, with the way to patch it, or to open it in the Apps tab once it is. An app
+ * no source patches has its Google Play listing alone, and the way to ask for patches for it.
  *
- * @param details What the page shows, null while it is read or once no source patches the app.
+ * @param page What the page shows besides the listing.
  * @param playListing The app's Google Play listing, which adds screenshots, a fuller description
  *   and Play's own details, null until it is read or where there is none.
  * @param onPatch Starts patching the app.
  * @param onOpenInApps Opens the tracked install's information, as the Apps tab does.
  * @param onShowAllPatches Lists every patch the sources have for the app.
+ * @param onRequestPatches Asks the community for patches for an app no source patches.
  */
 @Composable
 fun DialogHostScope.DiscoverAppDialog(
-    details: DiscoverAppDetails?,
+    packageName: String,
+    page: DiscoverAppPage,
     playListing: PlayListing?,
     onDismiss: () -> Unit,
     onPatch: () -> Unit,
     onOpenInApps: (InstalledApp) -> Unit,
-    onShowAllPatches: () -> Unit
+    onShowAllPatches: () -> Unit,
+    onRequestPatches: () -> Unit
 ) {
     // The app's own color, read from every source as the installed app's details read it
     val accentColor = ThemeTraitsDefaults.accentColor(
-        rememberAppColor(details?.app?.packageName) ?: AppCardColorDefaults.defaultDownloadColor
+        rememberAppColor(packageName) ?: AppCardColorDefaults.defaultDownloadColor
     )
+    val details = (page as? DiscoverAppPage.Patched)?.details
     val installedApp = details?.app?.installedApp
     val supported = details?.support == DeviceSupport.Supported
 
@@ -82,7 +88,11 @@ fun DialogHostScope.DiscoverAppDialog(
         onDismissRequest = onDismiss,
         dismissOnClickOutside = true,
         accentColor = accentColor,
-        header = details?.let { { DiscoverAppHeader(it.app) } },
+        header = when {
+            details != null -> { { DiscoverAppHeader(details.app) } }
+            page == DiscoverAppPage.NotPatched -> { { PlayAppHeader(packageName, playListing) } }
+            else -> null
+        },
         footer = {
             when {
                 installedApp != null -> AppDialogButtonRow(
@@ -101,6 +111,14 @@ fun DialogHostScope.DiscoverAppDialog(
                     onSecondaryClick = onDismiss
                 )
 
+                page == DiscoverAppPage.NotPatched -> AppDialogButtonRow(
+                    primaryText = stringResource(R.string.discover_request_patches),
+                    onPrimaryClick = onRequestPatches,
+                    primaryIcon = MaterialSymbols.Rounded.Open_in_new.autoMirrored,
+                    secondaryText = stringResource(R.string.close),
+                    onSecondaryClick = onDismiss
+                )
+
                 else -> AppDialogOutlinedButton(
                     text = stringResource(R.string.close),
                     onClick = onDismiss,
@@ -109,7 +127,7 @@ fun DialogHostScope.DiscoverAppDialog(
             }
         }
     ) {
-        if (details == null) {
+        if (page == DiscoverAppPage.Loading) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 PulsingLogoIndicator(delayed = true)
             }
@@ -132,7 +150,15 @@ fun DialogHostScope.DiscoverAppDialog(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(Defaults.SpaceMedium)
         ) {
-            if (details.support != DeviceSupport.Supported) item(key = "unsupported") {
+            if (details == null) item(key = "not_patched") {
+                Notice(
+                    title = stringResource(R.string.discover_not_patched_title),
+                    text = stringResource(R.string.discover_not_patched),
+                    icon = MaterialSymbols.Rounded.Extension_off
+                )
+            }
+
+            if (details != null && details.support != DeviceSupport.Supported) item(key = "unsupported") {
                 Notice(
                     title = stringResource(R.string.discover_unsupported_title),
                     text = details.support.reason(),
@@ -147,7 +173,7 @@ fun DialogHostScope.DiscoverAppDialog(
 
             // Play's description is fuller and already in the device's language; a source's is the fallback
             val playDescription = playListing?.description?.takeIf { it.isNotBlank() }
-            val sourceDescription = details.app.description
+            val sourceDescription = details?.app?.description
             if (playDescription != null || sourceDescription != null) item(key = "about") {
                 LabeledSection(title = stringResource(R.string.discover_about), icon = MaterialSymbols.Rounded.Info) {
                     ExpandableText(
@@ -157,7 +183,7 @@ fun DialogHostScope.DiscoverAppDialog(
                 }
             }
 
-            if (details.topPatches.isNotEmpty()) item(key = "patches") {
+            if (details != null && details.topPatches.isNotEmpty()) item(key = "patches") {
                 LabeledSection(
                     title = stringResource(R.string.patches),
                     icon = MaterialSymbols.Rounded.Extension,
@@ -188,7 +214,7 @@ fun DialogHostScope.DiscoverAppDialog(
             }
 
             item(key = "details") {
-                DiscoverAppInfo(details)
+                DiscoverAppInfo(packageName, details)
             }
         }
     }
@@ -272,6 +298,29 @@ private fun PlayListingInfo(listing: PlayListing) {
     }
 }
 
+/**
+ * The icon, name and developer of an app no source patches, as its Google Play [listing] gives
+ * them, the package standing in for the name until it is read.
+ */
+@Composable
+private fun PlayAppHeader(packageName: String, listing: PlayListing?) {
+    ListDialogHeader(
+        icon = { modifier ->
+            AppIcon(
+                packageName = packageName,
+                contentDescription = null,
+                preferredSource = AppDataSource.INSTALLED,
+                placeholderGradientColors = AppCardColorDefaults.defaultGradientColors,
+                modifier = modifier.clip(RoundedCornerShape(DialogHeaderDefaults.IconCornerRadius))
+            )
+        },
+        title = listing?.name?.ifBlank { null } ?: packageName,
+        subtitle = listing?.developer.orEmpty(),
+        subtitleLoading = listing == null,
+        alwaysShowBand = true
+    )
+}
+
 /** The app's icon, name, and how many patches it can get from how many sources. */
 @Composable
 private fun DiscoverAppHeader(app: DiscoverApp) {
@@ -295,16 +344,20 @@ private fun DiscoverAppHeader(app: DiscoverApp) {
     )
 }
 
-/** Package, newest version this device can patch, and the sources, as the installed app's details list them. */
+/**
+ * Package, newest version this device can patch, and the sources, as the installed app's details
+ * list them, the package alone for an app no source patches.
+ */
 @Composable
-private fun DiscoverAppInfo(details: DiscoverAppDetails) {
+private fun DiscoverAppInfo(packageName: String, details: DiscoverAppDetails?) {
     LabeledSection(title = stringResource(R.string.discover_details), icon = MaterialSymbols.Rounded.Description) {
         InfoRow(
             icon = MaterialSymbols.Rounded.Inventory_2,
             label = stringResource(R.string.package_name),
-            value = details.app.packageName,
-            copyText = details.app.packageName
+            value = packageName,
+            copyText = packageName
         )
+        if (details == null) return@LabeledSection
         if (details.support == DeviceSupport.Supported) {
             SettingsDivider()
             InfoRow(
