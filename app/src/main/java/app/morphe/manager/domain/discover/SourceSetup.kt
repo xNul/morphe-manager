@@ -15,6 +15,7 @@ import app.morphe.patcher.patch.AppTarget
  * A source that patches an app at one version, as the picker offers it.
  *
  * @param patchCount How many of the source's own patches apply at that version.
+ * @param recommendedCount How many of those the source applies by default, its recommended set.
  * @param target The source's target for the version, null for a source that takes any version.
  */
 @Immutable
@@ -22,6 +23,7 @@ data class SetupSource(
     val uid: Int,
     val name: String,
     val patchCount: Int,
+    val recommendedCount: Int,
     val target: BundledAppTarget?
 )
 
@@ -98,18 +100,20 @@ fun sourceSetupOptions(
     val namingVersions = versions.mapTo(mutableSetOf()) { it.bundleUid }
     val anyVersion = app.sources.filter { it.uid !in namingVersions }
 
-    fun patchCount(uid: Int, version: String?): Int =
-        info[uid]?.patches.orEmpty().count { patch ->
+    fun patchesAt(uid: Int, version: String?) =
+        info[uid]?.patches.orEmpty().filter { patch ->
             !patch.isUniversal && patch.compatiblePackages?.any { it.packageName == app.packageName } == true &&
                     (version == null || patch.supports(app.packageName, version))
         }
 
+    fun setupSource(source: DiscoverSource, version: String?, target: BundledAppTarget?): SetupSource {
+        val patches = patchesAt(source.uid, version)
+        return SetupSource(source.uid, source.name, patches.size, patches.count { it.include }, target)
+    }
+
     fun sourcesFor(version: String?, listing: List<BundledAppTarget>): List<SetupSource> {
-        val named = listing.map { target ->
-            val source = app.sources.first { it.uid == target.bundleUid }
-            SetupSource(source.uid, source.name, patchCount(source.uid, version), target)
-        }
-        val any = anyVersion.map { SetupSource(it.uid, it.name, patchCount(it.uid, version), null) }
+        val named = listing.map { target -> setupSource(app.sources.first { it.uid == target.bundleUid }, version, target) }
+        val any = anyVersion.map { setupSource(it, version, null) }
         return (named + any)
             .distinctBy { it.uid }
             .sortedWith(compareByDescending<SetupSource> { it.patchCount }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })

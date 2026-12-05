@@ -25,10 +25,10 @@ class SourceSetupTest {
     private val phone = DeviceProfile(sdkInt = 34, abis = listOf("arm64-v8a"), formFactor = FormFactor.MOBILE)
 
     /** A patch for [APP] at [versions], or at any version when none is given. */
-    private fun patch(name: String, vararg versions: String) = PatchInfo(
+    private fun patch(name: String, vararg versions: String, include: Boolean = true) = PatchInfo(
         name = name,
         description = null,
-        include = true,
+        include = include,
         compatiblePackages = persistentListOf(
             CompatiblePackage(packageName = APP, versions = versions.toSet().takeIf { it.isNotEmpty() }?.toImmutableSet())
         ),
@@ -134,6 +134,17 @@ class SourceSetupTest {
             versions = listOf(target(1, "3.0", minSdk = 36), target(1, "2.5", experimental = true), target(1, "2.0"))
         )
         assertEquals(listOf("2.0"), options.versions.map { it.version })
+    }
+
+    @Test
+    fun `a source's recommended set at a version is the patches it applies by default there`() {
+        val options = options(
+            sources = listOf(source(1, patch("A", "2.0"), patch("B", "2.0", include = false), patch("C", "1.0"))),
+            versions = listOf(target(1, "2.0"), target(1, "1.0"))
+        )
+        val atNewest = options.version("2.0")!!.sources.single()
+        assertEquals(2, atNewest.patchCount)
+        assertEquals(1, atNewest.recommendedCount)
     }
 
     @Test

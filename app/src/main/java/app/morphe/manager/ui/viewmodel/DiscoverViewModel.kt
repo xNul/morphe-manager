@@ -5,10 +5,15 @@
 
 package app.morphe.manager.ui.viewmodel
 
+import android.app.Application
 import android.os.Build
+import android.os.StatFs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.morphe.manager.domain.apk.LocalApkSources
+import app.morphe.manager.domain.apk.SavedApkInfo
 import app.morphe.manager.domain.bundles.AppVersionCatalog
+import app.morphe.manager.domain.manager.PreferencesManager
 import app.morphe.manager.domain.discover.DeviceProfile
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
@@ -58,8 +63,14 @@ class DiscoverViewModel(
     sourceMuteRepository: SourceMuteRepository,
     installedAppRepository: InstalledAppRepository,
     private val versionCatalog: AppVersionCatalog,
-    pm: PM
+    pm: PM,
+    private val localApkSources: LocalApkSources,
+    prefs: PreferencesManager,
+    private val app: Application
 ) : ViewModel() {
+    /** Whether patches are picked by hand for every run, which Ready to patch tells the user. */
+    val expertMode: Flow<Boolean> = prefs.useExpertMode.flow
+
     private val _sort = MutableStateFlow(DiscoverSort.PATCHES)
     val sort: StateFlow<DiscoverSort> = _sort.asStateFlow()
 
@@ -111,6 +122,13 @@ class DiscoverViewModel(
             val app = catalog?.apps?.firstOrNull { it.packageName == packageName } ?: return@combine null
             sourceSetupOptions(app, catalog.info, versions[packageName].orEmpty(), device)
         }.flowOn(Dispatchers.Default)
+
+    /** The APK of [packageName] the user saved before, which a run at its version starts from. */
+    suspend fun savedApk(packageName: String): SavedApkInfo? =
+        withContext(Dispatchers.IO) { localApkSources.saved(packageName) }
+
+    /** Free storage where patching works, read fresh, as it changes while the user looks. */
+    fun freeStorageBytes(): Long = StatFs(app.filesDir.absolutePath).availableBytes
 
     /**
      * The patches each of [app]'s sources has for it, as its page lists them all. Only the app's

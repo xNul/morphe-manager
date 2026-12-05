@@ -124,7 +124,9 @@ data class PatchFlowSession(
     val stockAppInstalled: Boolean? = null,
     val downloadUrl: String? = null,
     /** Sources the app is kept from, which the APK dialog says how to bring back. */
-    val hiddenSources: Int = 0
+    val hiddenSources: Int = 0,
+    /** Whether the patches are picked by hand even in simple mode, see [RunRequest.selectByHand]. */
+    val selectByHand: Boolean = false
 ) {
     /** The version an APK is looked for at. */
     val requestedVersion: String? get() = (selectedVersion?.target ?: recommendedVersion)?.version
@@ -269,8 +271,18 @@ class PatchFlow(
      * Starts a run for [packageName] from Discover, patched from [sourceUid] at [version], which
      * Discover's picker settled. Counts as a pick by hand of both, so the run neither asks for a
      * source nor offers versions of others. A null [version] is a source that takes any version.
+     *
+     * @param selectByHand Opens the expert dialog for the patches even in simple mode.
+     * @param storageAcknowledged Whether Discover already warned of low storage and the user went
+     *   on, so the run does not warn again.
      */
-    fun startDiscoverRun(packageName: String, sourceUid: Int, version: BundledAppTarget?) {
+    fun startDiscoverRun(
+        packageName: String,
+        sourceUid: Int,
+        version: BundledAppTarget?,
+        selectByHand: Boolean = false,
+        storageAcknowledged: Boolean = false
+    ) {
         session = sessionFor(packageName).let { fresh ->
             val sourceVersions = fresh.compatibleVersions.filter { it.bundleUid == sourceUid }
             fresh.copy(
@@ -278,11 +290,12 @@ class PatchFlow(
                 compatibleVersions = sourceVersions,
                 recommendedVersion = version?.target ?: sourceVersions.recommended(),
                 selectedVersion = version ?: sourceVersions.recommendedEntry(),
-                versionPicked = true
+                versionPicked = true,
+                selectByHand = selectByHand
             )
         }
         patcherProcesses.startAhead()
-        guardPatching { showPatchDialogInternal(packageName) }
+        guardPatching(checkStorage = !storageAcknowledged) { showPatchDialogInternal(packageName) }
     }
 
     /**
@@ -971,7 +984,8 @@ class PatchFlow(
                 bundleUid = bundleUid,
                 versionPicked = session?.versionPicked == true,
                 repatchPackageName = session?.repatchPackageName,
-                picked = picked
+                picked = picked,
+                selectByHand = session?.selectByHand == true
             )
         )
         when (plan) {
@@ -1151,7 +1165,7 @@ class PatchFlow(
      * so the user can choose to update patches first or patch anyway.
      * Otherwise, launches [action] immediately.
      */
-    private fun guardPatching(action: suspend () -> Unit) {
+    private fun guardPatching(checkStorage: Boolean = true, action: suspend () -> Unit) {
         // A batch run owns the patcher worker for its whole duration, so starting a single
         // patch would replace the app the queue is currently working on
         if (batchPatchCoordinator.isRunning) {
@@ -1162,7 +1176,7 @@ class PatchFlow(
         // Check available storage first - low disk space is the most common cause of
         // cryptic "file not found" errors and corrupt output APKs during patching.
         val freeBytes = StatFs(app.filesDir.absolutePath).availableBytes
-        if (freeBytes < LOW_DISK_SPACE_THRESHOLD_BYTES) {
+        if (checkStorage && freeBytes < LOW_DISK_SPACE_THRESHOLD_BYTES) {
             pendingPatchAction = action
             dialogs.advanceTo(HomeDialog.LowDiskSpace(freeBytes))
             return
