@@ -45,4 +45,5 @@ val repositoryModule = module {
     singleOf(::OriginalApkRepository)
     singleOf(::StorageStatsRepository)
     singleOf(::AppDataResolver)
+    singleOf(::PlayStoreRepository)
 }

@@ -86,6 +86,9 @@ dependencies {
     implementation(libs.ktor.content.negotiation)
     implementation(libs.ktor.serialization)
 
+    // Google Play listings for Discover, read with no account
+    implementation(libs.gplayapi)
+
     // Firebase Cloud Messaging
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
@@ -451,6 +454,7 @@ val licensesByUrl = mapOf(
     "https://github.com/composablehorizons/composeicons/blob/main/LICENSE" to "MIT",
     "https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE" to "MIT",
     "https://opensource.org/license/mit" to "MIT",
+    "https://www.gnu.org/licenses/gpl-3.0.txt" to "GPL-3.0-or-later",
 )
 
 // A dependency under any other license fails the build, as the app could not be shipped with it

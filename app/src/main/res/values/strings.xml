@@ -952,6 +952,8 @@ Uninstalling will permanently erase all app data"</string>
     <string name="settings_appearance_repatch_notice_description">Shows a banner when patched apps can be updated</string>
     <string name="settings_appearance_more_apps_card">More apps card</string>
     <string name="settings_appearance_more_apps_card_description">Shows a card under the apps leading to community patches</string>
+    <string name="settings_appearance_discover_google_play">Google Play in Discover</string>
+    <string name="settings_appearance_discover_google_play_description">Shows screenshots, descriptions and ratings from Google Play. Google sees which apps you look at</string>
     <string name="settings_appearance_games_button">Games button</string>
     <string name="settings_appearance_games_button_description">Shows a button to the mini-games while patching and on the result</string>
     <string name="settings_appearance_app_card_colors">Card colors</string>
@@ -1584,6 +1586,13 @@ Details: %2$s"</string>
     <string name="discover_unsupported_android">Every version its sources patch needs a newer Android, API level %1$d or later</string>
     <!-- %1$s lists the processor architectures of this device, such as arm64-v8a -->
     <string name="discover_unsupported_abi">None of the builds its sources patch runs on this device\'s processor (%1$s)</string>
+    <string name="discover_google_play">Google Play</string>
+    <string name="discover_developer">Developer</string>
+    <string name="discover_rating">Rating</string>
+    <string name="discover_downloads">Downloads</string>
+    <string name="discover_updated">Updated</string>
+    <string name="discover_content_rating">Content rating</string>
+    <string name="discover_view_on_google_play">View on Google Play</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>
     <string name="settings_section_updates">Updates</string>

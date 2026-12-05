@@ -7,16 +7,31 @@ package app.morphe.manager.ui.screen.discover
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.morphe.manager.R
@@ -24,6 +39,7 @@ import app.morphe.manager.data.room.apps.installed.InstalledApp
 import app.morphe.manager.domain.discover.DeviceSupport
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
+import app.morphe.manager.domain.discover.PlayListing
 import app.morphe.manager.ui.screen.home.PatchCardText
 import app.morphe.manager.ui.screen.shared.*
 import app.morphe.manager.ui.theme.ThemeTraitsDefaults
@@ -31,6 +47,7 @@ import app.morphe.manager.util.AppCardColorDefaults
 import app.morphe.manager.util.AppDataSource
 import app.morphe.manager.util.withVersionPrefix
 import app.morphe.patcher.patch.FormFactor
+import coil.compose.AsyncImage
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
 
@@ -39,6 +56,8 @@ import com.composables.icons.materialsymbols.rounded.*
  * device can have them, with the way to patch it, or to open it in the Apps tab once it is.
  *
  * @param details What the page shows, null while it is read or once no source patches the app.
+ * @param playListing The app's Google Play listing, which adds screenshots, a fuller description
+ *   and Play's own details, null until it is read or where there is none.
  * @param onPatch Starts patching the app.
  * @param onOpenInApps Opens the tracked install's information, as the Apps tab does.
  * @param onShowAllPatches Lists every patch the sources have for the app.
@@ -46,6 +65,7 @@ import com.composables.icons.materialsymbols.rounded.*
 @Composable
 fun DialogHostScope.DiscoverAppDialog(
     details: DiscoverAppDetails?,
+    playListing: PlayListing?,
     onDismiss: () -> Unit,
     onPatch: () -> Unit,
     onOpenInApps: (InstalledApp) -> Unit,
@@ -96,8 +116,20 @@ fun DialogHostScope.DiscoverAppDialog(
             return@ListDialog
         }
 
+        // The listing comes in after the page opens and adds rows above the patches, which a list keeps
+        // in view; one the user has not scrolled goes back up so the page reads from its top
+        val listState = rememberLazyListState()
+        var scrolled by remember { mutableStateOf(false) }
+        LaunchedEffect(listState) {
+            snapshotFlow { listState.isScrollInProgress }.collect { if (it) scrolled = true }
+        }
+        LaunchedEffect(playListing != null) {
+            if (playListing != null && !scrolled) listState.scrollToItem(0)
+        }
+
         DialogLazyList(
             modifier = Modifier.fillMaxWidth().weight(1f),
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(Defaults.SpaceMedium)
         ) {
             if (details.support != DeviceSupport.Supported) item(key = "unsupported") {
@@ -109,16 +141,19 @@ fun DialogHostScope.DiscoverAppDialog(
                 )
             }
 
-            details.app.description?.let { description ->
-                item(key = "about") {
-                    LabeledSection(title = stringResource(R.string.discover_about), icon = MaterialSymbols.Rounded.Info) {
-                        Text(
-                            text = rememberTranslated(description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = dialogTextColor(),
-                            modifier = Modifier.padding(horizontal = Defaults.SpaceMedium)
-                        )
-                    }
+            if (!playListing?.screenshots.isNullOrEmpty()) item(key = "screenshots") {
+                Screenshots(playListing.screenshots)
+            }
+
+            // Play's description is fuller and already in the device's language; a source's is the fallback
+            val playDescription = playListing?.description?.takeIf { it.isNotBlank() }
+            val sourceDescription = details.app.description
+            if (playDescription != null || sourceDescription != null) item(key = "about") {
+                LabeledSection(title = stringResource(R.string.discover_about), icon = MaterialSymbols.Rounded.Info) {
+                    ExpandableText(
+                        text = playDescription ?: rememberTranslated(sourceDescription!!),
+                        modifier = Modifier.padding(horizontal = Defaults.SpaceMedium)
+                    )
                 }
             }
 
@@ -146,10 +181,94 @@ fun DialogHostScope.DiscoverAppDialog(
                 }
             }
 
+            playListing?.let { listing ->
+                item(key = "play") {
+                    PlayListingInfo(listing)
+                }
+            }
+
             item(key = "details") {
                 DiscoverAppInfo(details)
             }
         }
+    }
+}
+
+/** How many lines of the description show before it is expanded. */
+private const val COLLAPSED_LINES = 6
+
+/** [text] cut to a few lines, with a way to read the rest when there is more. */
+@Composable
+private fun ExpandableText(text: String, modifier: Modifier = Modifier) {
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    var cut by remember(text) { mutableStateOf(false) }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = dialogTextColor(),
+        maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!expanded) cut = it.hasVisualOverflow },
+        modifier = modifier
+    )
+    if (cut || expanded) {
+        val label = stringResource(if (expanded) R.string.collapse else R.string.expand)
+        ActionPillButton(
+            onClick = { expanded = !expanded },
+            icon = if (expanded) MaterialSymbols.Rounded.Expand_less else MaterialSymbols.Rounded.Expand_more,
+            contentDescription = label,
+            label = label,
+            modifier = modifier
+        )
+    }
+}
+
+/** The app's screenshots from Google Play, side by side. */
+@Composable
+private fun Screenshots(urls: List<String>) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(Defaults.SpaceSmall),
+        contentPadding = PaddingValues(horizontal = Defaults.SpaceMedium)
+    ) {
+        items(urls, key = { it }) { url ->
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.FillHeight,
+                modifier = Modifier
+                    .height(ScreenshotHeight)
+                    .clip(RoundedCornerShape(Defaults.SpaceMedium))
+            )
+        }
+    }
+}
+
+private val ScreenshotHeight = 220.dp
+
+/** What Google Play says about the app beyond its description, and the way to its listing there. */
+@Composable
+private fun PlayListingInfo(listing: PlayListing) {
+    val uriHandler = LocalUriHandler.current
+    LabeledSection(title = stringResource(R.string.discover_google_play), icon = MaterialSymbols.Rounded.Shop) {
+        val rows = listOfNotNull(
+            listing.developer.ifBlank { null }?.let { Triple(MaterialSymbols.Rounded.Person, R.string.discover_developer, it) },
+            listing.rating.ifBlank { null }?.let { Triple(MaterialSymbols.Rounded.Star, R.string.discover_rating, it) },
+            listing.downloads.ifBlank { null }?.let { Triple(MaterialSymbols.Rounded.Download, R.string.discover_downloads, it) },
+            listing.updated.ifBlank { null }?.let { Triple(MaterialSymbols.Rounded.Update, R.string.discover_updated, it) },
+            listing.contentRating.ifBlank { null }?.let { Triple(MaterialSymbols.Rounded.Group, R.string.discover_content_rating, it) }
+        )
+        rows.forEachIndexed { index, (icon, label, value) ->
+            if (index > 0) SettingsDivider()
+            InfoRow(icon = icon, label = stringResource(label), value = value)
+        }
+        AppDialogOutlinedButton(
+            text = stringResource(R.string.discover_view_on_google_play),
+            onClick = { uriHandler.openUri(listing.playUrl) },
+            icon = MaterialSymbols.Rounded.Open_in_new,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Defaults.SpaceMedium)
+        )
     }
 }
 

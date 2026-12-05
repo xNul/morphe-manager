@@ -164,6 +164,9 @@ class PreferencesManager(
      */
     val translateContent = booleanPreference("translate_content", false)
 
+    /** Whether Discover asks Google Play about apps: their screenshots, descriptions and ratings. */
+    val discoverGooglePlay = booleanPreference("discover_google_play", true)
+
     val keystoreAlias = stringPreference("keystore_alias", KeystoreManager.DEFAULT)
     val keystorePass = stringPreference("keystore_pass", KeystoreManager.DEFAULT)
     val keystorePassword = stringPreference("keystore_password", "")

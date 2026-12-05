@@ -84,6 +84,10 @@ class ThemeSettingsViewModel(
         prefs.showMoreAppsCard.update(!current)
     }
 
+    fun toggleDiscoverGooglePlay(current: Boolean) = viewModelScope.launch {
+        prefs.discoverGooglePlay.update(!current)
+    }
+
     fun toggleShowGamesButton(current: Boolean) = viewModelScope.launch {
         prefs.showGamesButton.update(!current)
     }

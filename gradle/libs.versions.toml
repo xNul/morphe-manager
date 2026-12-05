@@ -12,6 +12,7 @@ dev-tools-gradle-plugin = "2.3.12"
 documentfile = "1.1.0"
 firebase-bom = "35.2.0"
 google-services = "4.6.0"
+gplayapi = "4.0.0"
 haze = "2.1.0"
 hidden-api-stub = "4.4.0"
 hiddenapibypass = "6.2"
@@ -91,6 +92,9 @@ ktor-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor"
 ktor-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 ktor-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serialization = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
+
+# Google Play, as Aurora Store reads it
+gplayapi = { group = "com.auroraoss", name = "gplayapi", version.ref = "gplayapi" }
 
 # HiddenAPI
 hidden-api-stub = { group = "dev.rikka.hidden", name = "stub", version.ref = "hidden-api-stub" }
