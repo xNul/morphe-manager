@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.morphe.manager.R
 import app.morphe.manager.domain.discover.DiscoverCollection
+import app.morphe.manager.domain.discover.FEATURED_ROW
 import app.morphe.manager.domain.discover.MOST_PATCHES_ROW
 import app.morphe.manager.domain.discover.PlayResult
 import app.morphe.manager.ui.screen.home.AppLoadingCard
@@ -107,7 +108,11 @@ internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {
 /** What the collection [id] is called, the rows with no [title] of their own named by their id. */
 @Composable
 internal fun collectionTitle(id: String, title: String?): String = title ?: stringResource(
-    if (id == MOST_PATCHES_ROW) R.string.discover_most_patches else R.string.discover_top_free
+    when (id) {
+        FEATURED_ROW -> R.string.discover_featured
+        MOST_PATCHES_ROW -> R.string.discover_most_patches
+        else -> R.string.discover_top_free
+    }
 )
 
 /** One row of the home: its name, the way to all its apps, and its first apps side by side. */

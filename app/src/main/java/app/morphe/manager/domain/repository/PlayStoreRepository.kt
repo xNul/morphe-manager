@@ -132,27 +132,6 @@ class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager)
         }?.also { categories.put(key, it) }
     }
 
-    /**
-     * The listings of those of [packageNames] Google Play has, asked for together, empty when Play
-     * cannot be reached or the user turned it off. One Play has none of is not asked for again
-     * for a while.
-     */
-    suspend fun listings(packageNames: Collection<String>): Map<String, PlayListing> {
-        val language = language()
-        packageNames
-            .filter { !listings.containsKey("$language/$it") && !failed.isRecent("$language/$it") }
-            .chunked(DETAILS_PER_REQUEST)
-            .forEach { chunk ->
-                val found = ask("read Google Play listings") { web.apps.details(chunk).toListings() }
-                    ?: return@forEach
-                val foundPackages = found.mapTo(HashSet()) { it.packageName }
-                chunk.filterNot { it in foundPackages }.forEach { failed.add("$language/$it") }
-            }
-        return packageNames.mapNotNull { packageName ->
-            listings["$language/$packageName"]?.let { packageName to it }
-        }.toMap()
-    }
-
     /** The device's language, which listings are kept in. */
     private fun language() = Locale.getDefault().toLanguageTag()
 
@@ -192,9 +171,6 @@ class PlayStoreRepository(okHttpClient: OkHttpClient, prefs: PreferencesManager)
 
 /** How many searches, and categories, are kept, enough to go back and forth between a few. */
 private const val SEARCHES_KEPT = 10
-
-/** How many apps one request for listings asks about. */
-private const val DETAILS_PER_REQUEST = 50
 
 /** The kind of chart read, as gplayapi names it. */
 private const val CHART_TYPE = "APPLICATION"

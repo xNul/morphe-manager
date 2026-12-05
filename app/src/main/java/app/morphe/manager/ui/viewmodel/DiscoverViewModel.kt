@@ -30,7 +30,12 @@ import app.morphe.manager.domain.discover.sortedFor
 import app.morphe.manager.domain.discover.sourceSetupOptions
 import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
+import app.morphe.manager.domain.repository.PatchIndexRepository
 import app.morphe.manager.domain.repository.PlayStoreRepository
+import app.morphe.manager.domain.repository.BlocklistRepository
+import app.morphe.manager.domain.bundles.RemotePatchBundle
+import app.morphe.manager.domain.discover.withIndex
+import app.morphe.manager.util.SourceUrl
 import app.morphe.manager.domain.repository.SourceMuteRepository
 import app.morphe.manager.patcher.patch.PatchBundleInfo
 import app.morphe.manager.patcher.patch.PatchInfo
@@ -53,6 +58,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -86,8 +92,16 @@ sealed interface DiscoverAppPage {
  */
 data class PlaySearch(val query: String, val apps: List<PlayListing>?)
 
-/** The apps the sources patch, with the source information they were read from. */
-private class DiscoverCatalog(val info: Map<Int, PatchBundleInfo.Global>, val apps: List<DiscoverApp>)
+/**
+ * The apps the sources patch, with the source information they were read from.
+ *
+ * @param featured The apps the community patches website features, in its order.
+ */
+private class DiscoverCatalog(
+    val info: Map<Int, PatchBundleInfo.Global>,
+    val apps: List<DiscoverApp>,
+    val featured: List<String>
+)
 
 /**
  * Lists the apps the added sources patch, and those Google Play finds, for the Discover page and
@@ -101,13 +115,15 @@ class DiscoverViewModel(
     pm: PM,
     private val localApkSources: LocalApkSources,
     private val playStore: PlayStoreRepository,
+    patchIndex: PatchIndexRepository,
+    blocklist: BlocklistRepository,
     prefs: PreferencesManager,
     private val app: Application
 ) : ViewModel() {
     /** Whether patches are picked by hand for every run, which Ready to patch tells the user. */
     val expertMode: Flow<Boolean> = prefs.useExpertMode.flow
 
-    private val _sort = MutableStateFlow(DiscoverSort.PATCHES)
+    private val _sort = MutableStateFlow(DiscoverSort.POPULAR)
     val sort: StateFlow<DiscoverSort> = _sort.asStateFlow()
 
     private val device = DeviceProfile(
@@ -116,21 +132,34 @@ class DiscoverViewModel(
         formFactor = pm.deviceFormFactor()
     )
 
-    // Built again only when the sources, their apps or the installs change, not when the order does
+    // Built again only when the sources, their apps, the index or the installs change, not when
+    // the order does. The index joins once read, the added sources' apps showing before it
     private val catalog = combine(
         patchBundleRepository.bundleState,
         sourceMuteRepository.mutedSources,
-        installedAppRepository.getAll()
-    ) { bundleState, keptFrom, installedApps ->
+        installedAppRepository.getAll(),
+        patchIndex.index,
+        blocklist.entries
+    ) { bundleState, keptFrom, installedApps, index, _ ->
         (bundleState as? PatchBundleRepository.BundleState.Ready)?.let { ready ->
+            val apps = discoverApps(
+                info = ready.info,
+                sourceNames = ready.sources.mapValues { (_, source) -> source.displayTitle },
+                keptFrom = keptFrom,
+                installedApps = installedApps
+            )
             DiscoverCatalog(
                 info = ready.info,
-                apps = discoverApps(
-                    info = ready.info,
-                    sourceNames = ready.sources.mapValues { (_, source) -> source.displayTitle },
-                    keptFrom = keptFrom,
+                apps = withIndex(
+                    apps = apps,
+                    index = index,
+                    addedRepositories = ready.sources.values.mapNotNullTo(mutableSetOf()) { source ->
+                        (source as? RemotePatchBundle)?.endpoint?.let(SourceUrl::parse)?.repositoryUrl?.lowercase()
+                    },
+                    blocked = blocklist::isBlocked,
                     installedApps = installedApps
-                )
+                ),
+                featured = index?.featured.orEmpty()
             )
         }
     }
@@ -150,7 +179,7 @@ class DiscoverViewModel(
     }
 
     // The order picked before a search, which the end of the search goes back to
-    private var sortBeforeSearch = DiscoverSort.PATCHES
+    private var sortBeforeSearch = DiscoverSort.POPULAR
 
     /** Orders by best match while a search runs, and by the order picked before it once it ends. */
     fun setSearching(searching: Boolean) {
@@ -181,17 +210,15 @@ class DiscoverViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
-     * The rows of Discover's home, null while they are read: the apps the sources patch by Google
-     * Play's category, then Play's own rows. None when Play is off or out of reach, which leaves
-     * the list of all apps.
+     * The rows of Discover's home, null while the sources are read: the apps the sources patch,
+     * then Google Play's own rows, which follow once Play answers. Play's are left out when it is
+     * off or out of reach.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val home: StateFlow<List<DiscoverCollection>?> = combine(catalog.filterNotNull(), playStore.enabled) { catalog, enabled ->
-        catalog.takeIf { enabled }
-    }
-        .mapLatest { catalog ->
-            val home = catalog?.let { playStore.home() } ?: return@mapLatest emptyList()
-            discoverHome(catalog.apps, playStore.listings(catalog.apps.map { it.packageName }), home)
+    val home: StateFlow<List<DiscoverCollection>?> = combine(catalog.filterNotNull(), playStore.enabled, ::Pair)
+        .transformLatest { (catalog, enabled) ->
+            emit(discoverHome(catalog.apps, catalog.featured, home = null))
+            if (enabled) playStore.home()?.let { emit(discoverHome(catalog.apps, catalog.featured, it)) }
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

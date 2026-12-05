@@ -5,7 +5,6 @@ tap:A–Z
 tap:Patches
 tap:Search apps
 type:you
-see:2 apps
 see:Best match
 see:YouTube Music
 type:zz

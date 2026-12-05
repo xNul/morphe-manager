@@ -19,7 +19,7 @@ PACKAGE="app.morphe.manager.debug"
 ACTIVITY="app.morphe.manager.MainActivity"
 SETTLE_SECONDS="${SMOKE_SETTLE_SECONDS:-4}"
 WAIT_SECONDS="${SMOKE_WAIT_SECONDS:-20}"
-MAX_SCROLLS="${SMOKE_MAX_SCROLLS:-6}"
+MAX_SCROLLS="${SMOKE_MAX_SCROLLS:-12}"
 NETWORK_WAIT_SECONDS="${SMOKE_NETWORK_WAIT_SECONDS:-90}"
 # Where the default patch source is fetched from, which the app needs to list anything
 NETWORK_HOST="raw.githubusercontent.com"

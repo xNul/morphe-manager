@@ -87,9 +87,25 @@ fun discoverAppDetails(
 
 /**
  * The patches of [app] most of its sources have, ties broken by recommended ones and then by name.
- * Patches are matched across sources by name alone, as sources share no other key for them.
+ * Patches are matched across sources by name alone, as sources share no other key for them. An
+ * app no added source patches has its community sources' patches, which come without descriptions.
  */
 private fun topPatches(app: DiscoverApp, info: Map<Int, PatchBundleInfo.Global>): List<DiscoverPatch> {
+    if (app.sources.isEmpty()) return app.communitySources
+        .flatMap { source -> source.patches.distinctBy { it.name.lowercase() }.map { source to it } }
+        .groupBy { (_, patch) -> patch.name.lowercase() }
+        .values
+        .map { entries ->
+            DiscoverPatch(
+                name = entries.first().second.name,
+                description = null,
+                sourceCount = entries.size,
+                recommended = entries.any { (_, patch) -> patch.recommended }
+            )
+        }
+        .sortedWith(topOrder)
+        .take(DISCOVER_TOP_PATCH_COUNT)
+
     val byName = linkedMapOf<String, MutableList<Pair<Int, PatchInfo>>>()
     app.sources.forEach { source ->
         info[source.uid]?.patches.orEmpty()
@@ -107,13 +123,14 @@ private fun topPatches(app: DiscoverApp, info: Map<Int, PatchBundleInfo.Global>)
                 recommended = patches.any { it.include }
             )
         }
-        .sortedWith(
-            compareByDescending<DiscoverPatch> { it.sourceCount }
-                .thenByDescending { it.recommended }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-        )
+        .sortedWith(topOrder)
         .take(DISCOVER_TOP_PATCH_COUNT)
 }
+
+/** The order of an app's top patches: in the most sources, then recommended, then by name. */
+private val topOrder = compareByDescending<DiscoverPatch> { it.sourceCount }
+    .thenByDescending { it.recommended }
+    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
 
 /**
  * Which of [targets] [device] can patch: those built for its kind of device, for its Android
