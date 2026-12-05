@@ -18,6 +18,7 @@ import app.morphe.manager.domain.discover.DeviceProfile
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
 import app.morphe.manager.domain.discover.DiscoverSort
+import app.morphe.manager.domain.discover.PlayListing
 import app.morphe.manager.domain.discover.SourceSetupOptions
 import app.morphe.manager.domain.discover.discoverAppDetails
 import app.morphe.manager.domain.discover.discoverApps
@@ -25,6 +26,7 @@ import app.morphe.manager.domain.discover.sortedFor
 import app.morphe.manager.domain.discover.sourceSetupOptions
 import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
+import app.morphe.manager.domain.repository.PlayStoreRepository
 import app.morphe.manager.domain.repository.SourceMuteRepository
 import app.morphe.manager.patcher.patch.PatchBundleInfo
 import app.morphe.manager.patcher.patch.PatchInfo
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -65,6 +68,7 @@ class DiscoverViewModel(
     private val versionCatalog: AppVersionCatalog,
     pm: PM,
     private val localApkSources: LocalApkSources,
+    private val playStore: PlayStoreRepository,
     prefs: PreferencesManager,
     private val app: Application
 ) : ViewModel() {
@@ -136,6 +140,15 @@ class DiscoverViewModel(
             val app = catalog?.apps?.firstOrNull { it.packageName == packageName } ?: return@combine null
             sourceSetupOptions(app, catalog.info, versions[packageName].orEmpty(), device)
         }.flowOn(Dispatchers.Default)
+
+    /**
+     * The Google Play listing of [packageName], null until it is read, and for good when Play has
+     * none, cannot be reached, or the user turned Play off.
+     */
+    fun playListing(packageName: String): Flow<PlayListing?> = flow {
+        emit(null)
+        playStore.listing(packageName)?.let { emit(it) }
+    }
 
     /** The APK of [packageName] the user saved before, which a run at its version starts from. */
     suspend fun savedApk(packageName: String): SavedApkInfo? =

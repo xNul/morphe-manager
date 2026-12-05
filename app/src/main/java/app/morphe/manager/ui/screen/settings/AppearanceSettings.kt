@@ -52,6 +52,7 @@ fun AppearanceSettings(themeViewModel: ThemeSettingsViewModel = koinViewModel())
     val showGreetingPhrases by themeViewModel.prefs.showGreetingPhrases.getAsState()
     val showRepatchNotice by themeViewModel.prefs.showRepatchNotice.getAsState()
     val showMoreAppsCard by themeViewModel.prefs.showMoreAppsCard.getAsState()
+    val discoverGooglePlay by themeViewModel.prefs.discoverGooglePlay.getAsState()
     val showGamesButton by themeViewModel.prefs.showGamesButton.getAsState()
     val colorAccents by themeViewModel.prefs.colorAccents.getAsState()
     val outlines by themeViewModel.prefs.outlines.getAsState()
@@ -134,6 +135,8 @@ fun AppearanceSettings(themeViewModel: ThemeSettingsViewModel = koinViewModel())
             onRepatchNoticeToggle = { themeViewModel.toggleShowRepatchNotice(showRepatchNotice) },
             showMoreAppsCard = showMoreAppsCard,
             onMoreAppsCardToggle = { themeViewModel.toggleShowMoreAppsCard(showMoreAppsCard) },
+            discoverGooglePlay = discoverGooglePlay,
+            onDiscoverGooglePlayToggle = { themeViewModel.toggleDiscoverGooglePlay(discoverGooglePlay) },
             showGamesButton = showGamesButton,
             onGamesButtonToggle = { themeViewModel.toggleShowGamesButton(showGamesButton) }
         )
@@ -360,6 +363,8 @@ private fun ScreensSection(
     onRepatchNoticeToggle: () -> Unit,
     showMoreAppsCard: Boolean,
     onMoreAppsCardToggle: () -> Unit,
+    discoverGooglePlay: Boolean,
+    onDiscoverGooglePlayToggle: () -> Unit,
     showGamesButton: Boolean,
     onGamesButtonToggle: () -> Unit
 ) {
@@ -388,6 +393,13 @@ private fun ScreensSection(
                 icon = MaterialSymbols.Rounded.Apps,
                 checked = showMoreAppsCard,
                 onToggle = onMoreAppsCardToggle
+            )
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_appearance_discover_google_play),
+                subtitle = stringResource(R.string.settings_appearance_discover_google_play_description),
+                icon = MaterialSymbols.Rounded.Shop,
+                checked = discoverGooglePlay,
+                onToggle = onDiscoverGooglePlayToggle
             )
             SettingsSwitchItem(
                 title = stringResource(R.string.settings_appearance_games_button),

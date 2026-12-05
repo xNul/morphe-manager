@@ -197,6 +197,8 @@ private fun DialogHostScope.PatchFlowDialog(
                 .collectAsStateWithLifecycle(initialValue = null)
             val setupOptions by remember(dialog) { discoverViewModel.setupOptions(dialog.packageName) }
                 .collectAsStateWithLifecycle(initialValue = null)
+            val playListing by remember(dialog) { discoverViewModel.playListing(dialog.packageName) }
+                .collectAsStateWithLifecycle(initialValue = null)
             val availablePatches by homeViewModel.availablePatches.collectAsStateWithLifecycle(0)
             var showChooser by rememberSaveable(dialog.token) { mutableStateOf(false) }
             // The setup Ready to patch shows, null while it is closed. Kept as its parts to be saveable
@@ -217,6 +219,7 @@ private fun DialogHostScope.PatchFlowDialog(
 
             DiscoverAppDialog(
                 details = details,
+                playListing = playListing,
                 onDismiss = flow::dismissDiscoverApp,
                 onPatch = {
                     // One source leaves nothing to pick, so Ready to patch opens on it at once
