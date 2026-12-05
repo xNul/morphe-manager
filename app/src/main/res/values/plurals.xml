@@ -55,6 +55,11 @@
         <item quantity="one">%1$s doesn\'t patch %2$s</item>
         <item quantity="other">%1$s don\'t patch %2$s</item>
     </plurals>
+    <!-- The patches a source applies by default to an app, on Discover's Ready to patch -->
+    <plurals name="discover_recommended_set">
+        <item quantity="one">Recommended set · %s patch</item>
+        <item quantity="other">Recommended set · %s patches</item>
+    </plurals>
     <!-- Label over the sources an app is patched by on Discover -->
     <plurals name="discover_sources">
         <item quantity="one">Source</item>

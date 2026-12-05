@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
  * @param repatchPackageName The install a rebuild is for, whose saved patches it starts from.
  * @param picked What an earlier run of the same APK was picked with by hand, which the expert
  *   dialog reopens on in place of anything saved.
+ * @param selectByHand Whether the patches are picked by hand in the expert dialog in simple mode
+ *   too, as Discover's Customize asks for one run.
  */
 data class RunRequest(
     val app: SelectedApp,
@@ -43,7 +45,8 @@ data class RunRequest(
     val bundleUid: Int?,
     val versionPicked: Boolean,
     val repatchPackageName: String?,
-    val picked: PickedConfiguration? = null
+    val picked: PickedConfiguration? = null,
+    val selectByHand: Boolean = false
 )
 
 /** Patches and options picked by hand for a run, see [RunRequest.picked]. */
@@ -225,7 +228,7 @@ class RunPlanner(
         )
 
         val picked = request.picked
-        if (expertMode || picked != null) {
+        if (expertMode || request.selectByHand || picked != null) {
             // A hidden source keeps what was saved for it, so offering it back brings that along.
             // Set apart, since the run does not reach it: what it holds decides nothing about the
             // patches of the sources the run starts with

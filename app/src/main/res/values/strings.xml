@@ -1558,6 +1558,19 @@ Details: %2$s"</string>
     <string name="discover_use_recommended">Use recommended</string>
     <!-- %1$s is a patch source's name -->
     <string name="discover_see_source_patches">See the patches from %1$s</string>
+    <!-- Discover's last look at a run before it starts -->
+    <string name="discover_ready_to_patch">Ready to patch</string>
+    <string name="discover_change">Change</string>
+    <!-- Expert mode's button, as the patches are picked next -->
+    <string name="discover_choose_patches">Choose patches</string>
+    <!-- Simple mode's way to pick the patches of one run by hand -->
+    <string name="discover_customize">Customize</string>
+    <string name="discover_patches_picked_next">You\'ll pick them next</string>
+    <string name="discover_original_apk">Original APK</string>
+    <!-- %1$s is an app version, such as v21.30.216 -->
+    <string name="discover_apk_saved_copy">Saved copy of %1$s</string>
+    <string name="discover_apk_found_next">You\'ll find or pick it next</string>
+    <string name="discover_open_storage_settings">Open storage settings</string>
     <!-- %1$s lists the kinds of device, such as TV -->
     <string name="discover_unsupported_form_factor">Its sources only patch it for other devices: %1$s</string>
     <!-- %1$d is an Android API level -->

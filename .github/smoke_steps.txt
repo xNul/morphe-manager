@@ -9,7 +9,12 @@ tap:See all patches
 back
 see:Patch and install
 tap:Patch and install
+see:Ready to patch
+see:Customize
+tap:Patch and install
 see:Need help finding the APK?
+back
+see:Ready to patch
 back
 see:Patch and install
 tap:Close

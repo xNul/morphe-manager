@@ -412,10 +412,12 @@ class HomeViewModel(
         sourceUid: Int,
         version: BundledAppTarget?,
         availablePatches: Int,
-        android11BugActive: Boolean
+        android11BugActive: Boolean,
+        selectByHand: Boolean = false,
+        storageAcknowledged: Boolean = false
     ) {
         if (!canStartPatching(availablePatches, android11BugActive)) return
-        patchFlow.startDiscoverRun(packageName, sourceUid, version)
+        patchFlow.startDiscoverRun(packageName, sourceUid, version, selectByHand, storageAcknowledged)
     }
 
     /** Whether a run can start now, saying why not where it cannot. */

@@ -42,9 +42,11 @@ import app.morphe.manager.patcher.patch.PatchInfo
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.NewSourceOptions
 import app.morphe.manager.ui.model.SourceScope
+import app.morphe.manager.domain.apk.SavedApkInfo
 import app.morphe.manager.domain.discover.SourceSetup
 import app.morphe.manager.ui.screen.discover.ChooseSourcesDialog
 import app.morphe.manager.ui.screen.discover.DiscoverAppDialog
+import app.morphe.manager.ui.screen.discover.ReadyToPatchDialog
 import app.morphe.manager.ui.screen.patcher.UnusableOptionPathsDialog
 import app.morphe.manager.ui.screen.settings.SettingsNavigation
 import app.morphe.manager.ui.screen.settings.SettingsSubpage
@@ -197,26 +199,30 @@ private fun DialogHostScope.PatchFlowDialog(
                 .collectAsStateWithLifecycle(initialValue = null)
             val availablePatches by homeViewModel.availablePatches.collectAsStateWithLifecycle(0)
             var showChooser by rememberSaveable(dialog.token) { mutableStateOf(false) }
+            // The setup Ready to patch shows, null while it is closed. Kept as its parts to be saveable
+            var readyOpen by rememberSaveable(dialog.token) { mutableStateOf(false) }
+            var readyVersion by rememberSaveable(dialog.token) { mutableStateOf<String?>(null) }
+            var readySource by rememberSaveable(dialog.token) { mutableIntStateOf(-1) }
+            val readySetup = if (readyOpen) SourceSetup(readyVersion, readySource) else null
+            val expertMode by discoverViewModel.expertMode.collectAsStateWithLifecycle(initialValue = false)
             var showAllPatches by rememberSaveable(dialog.token) { mutableStateOf(false) }
             // The source whose patches the list opens on, every source's where null
             var patchesSourceUid by rememberSaveable(dialog.token) { mutableStateOf<Int?>(null) }
 
-            fun start(setup: SourceSetup) = homeViewModel.startDiscoverRun(
-                packageName = dialog.packageName,
-                sourceUid = setup.sourceUid,
-                version = setupOptions?.source(setup)?.target,
-                availablePatches = availablePatches,
-                android11BugActive = homeViewModel.android11BugActive
-            )
+            fun openReady(setup: SourceSetup) {
+                readyVersion = setup.version
+                readySource = setup.sourceUid
+                readyOpen = true
+            }
 
             DiscoverAppDialog(
                 details = details,
                 onDismiss = flow::dismissDiscoverApp,
                 onPatch = {
-                    // One source leaves nothing to pick, so the run starts from it at once
+                    // One source leaves nothing to pick, so Ready to patch opens on it at once
                     val options = setupOptions
                     val only = options?.recommended?.takeIf { options.singleSource }
-                    if (only != null) start(only) else showChooser = true
+                    if (only != null) openReady(only) else showChooser = true
                 },
                 onOpenInApps = { flow.openInstalledAppInfo(it.currentPackageName) },
                 onShowAllPatches = {
@@ -230,10 +236,43 @@ private fun DialogHostScope.PatchFlowDialog(
                     app = app,
                     options = setupOptions,
                     onDismiss = { showChooser = false },
-                    onContinue = ::start,
+                    onContinue = ::openReady,
                     onShowSourcePatches = { uid ->
                         patchesSourceUid = uid
                         showAllPatches = true
+                    }
+                )
+            }
+
+            DialogHost(target = details?.app?.let { app -> readySetup?.let { app to it } }) { (app, setup) ->
+                val savedApk by produceState<SavedApkInfo?>(initialValue = null, app) {
+                    value = discoverViewModel.savedApk(app.packageName)
+                }
+                // Read as it opens, so a user back from freeing space sees the space they freed
+                val freeBytes = remember(setup) { discoverViewModel.freeStorageBytes() }
+                ReadyToPatchDialog(
+                    app = app,
+                    setup = setup,
+                    source = setupOptions?.source(setup),
+                    canChange = setupOptions?.singleSource == false,
+                    expertMode = expertMode,
+                    savedApk = savedApk,
+                    freeBytes = freeBytes,
+                    onDismiss = { readyOpen = false },
+                    onChange = {
+                        readyOpen = false
+                        showChooser = true
+                    },
+                    onPatch = { customize, storageAcknowledged ->
+                        homeViewModel.startDiscoverRun(
+                            packageName = dialog.packageName,
+                            sourceUid = setup.sourceUid,
+                            version = setupOptions?.source(setup)?.target,
+                            availablePatches = availablePatches,
+                            android11BugActive = homeViewModel.android11BugActive,
+                            selectByHand = customize,
+                            storageAcknowledged = storageAcknowledged
+                        )
                     }
                 )
             }
