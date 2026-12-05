@@ -17,6 +17,10 @@ import app.morphe.manager.domain.manager.PreferencesManager
 import app.morphe.manager.domain.discover.DeviceProfile
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
+import app.morphe.manager.domain.discover.DiscoverCollection
+import app.morphe.manager.domain.discover.PlayResult
+import app.morphe.manager.domain.discover.discoverHome
+import app.morphe.manager.domain.discover.playResults
 import app.morphe.manager.domain.discover.DiscoverSort
 import app.morphe.manager.domain.discover.PlayListing
 import app.morphe.manager.domain.discover.SourceSetupOptions
@@ -176,6 +180,40 @@ class DiscoverViewModel(
         .mapLatest { query -> if (query.isEmpty()) null else PlaySearch(query, playStore.search(query)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /**
+     * The rows of Discover's home, null while they are read: the apps the sources patch by Google
+     * Play's category, then Play's own rows. None when Play is off or out of reach, which leaves
+     * the list of all apps.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val home: StateFlow<List<DiscoverCollection>?> = combine(catalog.filterNotNull(), playStore.enabled) { catalog, enabled ->
+        catalog.takeIf { enabled }
+    }
+        .mapLatest { catalog ->
+            val home = catalog?.let { playStore.home() } ?: return@mapLatest emptyList()
+            discoverHome(catalog.apps, playStore.listings(catalog.apps.map { it.packageName }), home)
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Google Play's categories by id, named in the device's language, for search to point to. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val playCategories: StateFlow<Map<String, String>> = playStore.enabled
+        .mapLatest { enabled -> if (enabled) playStore.home()?.categories.orEmpty() else emptyMap() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /**
+     * The apps of the collection [id], a row of the home or a Google Play category's, null while
+     * they are read. A category Play cannot be reached for has none.
+     */
+    fun collectionApps(id: String): Flow<List<PlayResult>?> {
+        val category = id.removePrefix(CATEGORY_COLLECTION_PREFIX).takeIf { it != id }
+            ?: return home.map { rows -> rows?.firstOrNull { it.id == id }?.apps ?: rows?.let { emptyList() } }
+        return combine(flow { emit(null); emit(playStore.category(category).orEmpty()) }, catalog) { found, catalog ->
+            found?.let { playResults(found = it, shown = emptyList(), catalogue = catalog?.apps.orEmpty()) }
+        }.flowOn(Dispatchers.Default)
+    }
+
     /** Searches Google Play for [query] too, or stops when it is empty. */
     fun searchPlay(query: String) {
         playQuery.value = query.trim()
@@ -237,6 +275,9 @@ class DiscoverViewModel(
             )
         }.flowOn(Dispatchers.Default)
 }
+
+/** What the id of a collection of a Google Play category starts with, before the category. */
+const val CATEGORY_COLLECTION_PREFIX = "category_"
 
 /** How long typing pauses before Google Play is searched for what was typed. */
 private const val PLAY_SEARCH_DELAY_MS = 500L

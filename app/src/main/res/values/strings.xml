@@ -1600,6 +1600,17 @@ Details: %2$s"</string>
     <!-- On the page of an app none of the user's sources patch -->
     <string name="discover_not_patched_title">No patches yet</string>
     <string name="discover_not_patched">None of your sources patch this app</string>
+    <!-- Heading over Discover's rows of apps the sources patch, grouped by Google Play's categories -->
+    <string name="discover_with_patches">With patches</string>
+    <!-- A row on Discover: the apps the sources patch, those with the most patches first -->
+    <string name="discover_most_patches">Most patches</string>
+    <!-- A row on Discover: Google Play's chart of the most installed free apps -->
+    <string name="discover_top_free">Top free</string>
+    <!-- Opens every app of a row on Discover -->
+    <string name="discover_see_all">See all</string>
+    <!-- Above Discover's search results, leads to the Google Play category the search names. %1$s is the category, such as "Social" -->
+    <string name="discover_category">Category: %1$s</string>
+    <string name="discover_collection_empty">Couldn\'t reach Google Play</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>
     <string name="settings_section_updates">Updates</string>

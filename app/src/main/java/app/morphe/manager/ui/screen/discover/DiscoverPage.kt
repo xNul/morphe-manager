@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +34,8 @@ import app.morphe.manager.R
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverSort
 import app.morphe.manager.domain.discover.PlayListing
+import app.morphe.manager.domain.discover.PlayResult
+import app.morphe.manager.domain.discover.categoryFor
 import app.morphe.manager.domain.discover.playResults
 import app.morphe.manager.domain.discover.searchedFor
 import app.morphe.manager.ui.screen.home.AppCardContent
@@ -41,12 +44,15 @@ import app.morphe.manager.ui.screen.home.AppCardLine
 import app.morphe.manager.ui.screen.home.AppCardTag
 import app.morphe.manager.ui.screen.home.AppLoadingCard
 import app.morphe.manager.ui.screen.shared.*
+import app.morphe.manager.ui.viewmodel.CATEGORY_COLLECTION_PREFIX
 import app.morphe.manager.ui.viewmodel.DiscoverState
 import app.morphe.manager.ui.viewmodel.DiscoverViewModel
 import app.morphe.manager.util.AppCardColorDefaults
 import app.morphe.manager.util.AppDataSource
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNot
 import org.koin.androidx.compose.koinViewModel
 
 /** Cards shown while the sources are read, enough to fill a phone's screen. */
@@ -57,7 +63,8 @@ private const val PLAY_LOADING_CARD_COUNT = 2
 
 /**
  * The Discover page of the main screen, where the apps the sources patch are found, installed or
- * not, and searching finds any app on Google Play too.
+ * not. With Google Play, rows of them by category and Play's own rows lead the page, each opening
+ * as a collection, and searching finds any app on Play too.
  *
  * @param bottomBarHeight Height of the navigation floating over the page's lower edge, left clear at
  *   the end of its scroll.
@@ -79,6 +86,11 @@ fun DiscoverPage(
     // Registered inside the page so it outranks the main screen's own back handling
     SearchFieldBackHandler(search)
     LaunchedEffect(search.isFiltering) { viewModel.setSearching(search.isFiltering) }
+    // A search hides the home's rows, which would come back above the list left in view; the
+    // end of a search goes back to the top instead
+    LaunchedEffect(search) {
+        snapshotFlow { search.isFiltering }.drop(1).filterNot { it }.collect { listState.scrollToItem(0) }
+    }
     LaunchedEffect(search.query, search.isFiltering) {
         viewModel.searchPlay(if (search.isFiltering) search.query else "")
     }
@@ -89,6 +101,17 @@ fun DiscoverPage(
     DialogHost(visible = showCommunityNotice) {
         CommunityPatchesNoticeDialog(url = requestUrl, onDismiss = { showCommunityNotice = false })
     }
+
+    // Kept as its parts to be saveable
+    var collectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var collectionTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openCollection(id: String, title: String?) {
+        collectionId = id
+        collectionTitle = title
+    }
+
+    val homeRows by viewModel.home.collectAsStateWithLifecycle()
+    val playCategories by viewModel.playCategories.collectAsStateWithLifecycle()
 
     val ready = state as? DiscoverState.Ready
     val shownApps = remember(ready, search.query, sort) { ready?.apps?.searchedFor(search.query, sort) }
@@ -104,6 +127,22 @@ fun DiscoverPage(
         playAnswer?.apps?.let { playResults(it, shownApps.orEmpty(), ready?.apps.orEmpty()) }.orEmpty()
     }
     val playShown = playLooking || playFound.isNotEmpty()
+    val category = remember(search.query, playCategories) {
+        categoryFor(search.query, playCategories).takeIf { search.isFiltering }
+    }
+
+    collectionId?.let { id ->
+        DiscoverCollectionPage(
+            collection = OpenCollection(id, collectionTitle),
+            bottomBarHeight = bottomBarHeight,
+            onAppClick = onAppClick,
+            onBack = { collectionId = null },
+            modifier = modifier,
+            onHeaderHeightChange = onHeaderHeightChange,
+            viewModel = viewModel
+        )
+        return
+    }
 
     PinnedHeaderPage(
         header = {
@@ -131,6 +170,27 @@ fun DiscoverPage(
                 bottom = bottomBarHeight + Defaults.SpaceLarge
             )
         ) {
+            if (search.isFiltering) {
+                // A category of Google Play the search names, opened as a collection
+                category?.let { (id, name) ->
+                    item(key = "category") {
+                        SettingsItem(
+                            onClick = { openCollection("$CATEGORY_COLLECTION_PREFIX$id", name) },
+                            title = stringResource(R.string.discover_category, name),
+                            icon = MaterialSymbols.Rounded.Category,
+                            showBorder = true,
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+                }
+            } else if (playEnabled && ready != null) {
+                homeRows(
+                    rows = homeRows,
+                    onAppClick = onAppClick,
+                    onSeeAll = { openCollection(it.id, it.title) }
+                )
+            }
+
             when (val shown = state) {
                 DiscoverState.Loading -> items(LOADING_CARD_COUNT) {
                     AppLoadingCard(gradientColors = AppCardColorDefaults.defaultGradientColors)
@@ -179,24 +239,20 @@ fun DiscoverPage(
                     }
 
                     if (playShown) item(key = "play_header") {
-                        Text(
+                        SectionHeading(
                             text = stringResource(R.string.discover_on_google_play),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .semantics { heading() }
-                                .animateItem()
+                            modifier = Modifier.animateItem()
                         )
                     }
                     if (playLooking) items(PLAY_LOADING_CARD_COUNT, key = { "play_loading_$it" }) {
                         AppLoadingCard(gradientColors = AppCardColorDefaults.defaultGradientColors)
                     }
                     items(playFound, key = { "play_${it.listing.packageName}" }) { result ->
-                        val modifier = Modifier.animateItem()
-                        val onClick = { onAppClick(result.listing.packageName) }
-                        // An app the sources patch shows its patches wherever it is found
-                        result.app?.let { DiscoverAppCard(app = it, onClick = onClick, modifier = modifier) }
-                            ?: PlayAppCard(listing = result.listing, onClick = onClick, modifier = modifier)
+                        PlayResultCard(
+                            result = result,
+                            onClick = { onAppClick(result.listing.packageName) },
+                            modifier = Modifier.animateItem()
+                        )
                     }
                 }
             }
@@ -229,6 +285,13 @@ private fun AllAppsHeader(sort: DiscoverSort, resultCount: Int?, onSortChange: (
             }
         }
     }
+}
+
+/** An app Google Play found, on the card of an app the sources patch when they do, as it shows its patches. */
+@Composable
+internal fun PlayResultCard(result: PlayResult, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    result.app?.let { DiscoverAppCard(app = it, onClick = onClick, modifier = modifier) }
+        ?: PlayAppCard(listing = result.listing, onClick = onClick, modifier = modifier)
 }
 
 /** An app only Google Play lists, on the same card as the others: who makes it and its rating. */

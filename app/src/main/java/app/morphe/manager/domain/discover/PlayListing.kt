@@ -19,6 +19,7 @@ import com.aurora.gplayapi.model.App
  * @param downloads The download count as Play words it, such as "5B+".
  * @param updated When the listing was last updated, as Play dates it.
  * @param contentRating The age rating, such as "Teen".
+ * @param category Play's category of the app, such as "SOCIAL", empty when it gives none.
  */
 @Immutable
 data class PlayListing(
@@ -30,7 +31,8 @@ data class PlayListing(
     val rating: String,
     val downloads: String,
     val updated: String,
-    val contentRating: String
+    val contentRating: String,
+    val category: String = ""
 ) {
     val playUrl: String get() = "https://play.google.com/store/apps/details?id=$packageName"
 }
@@ -49,7 +51,8 @@ fun playListing(app: App): PlayListing = PlayListing(
     rating = app.labeledRating.takeIf { app.rating.average > 0f }.orEmpty(),
     downloads = app.downloadString,
     updated = app.updatedOn,
-    contentRating = app.contentRating.title
+    contentRating = app.contentRating.title,
+    category = app.categoryName
 )
 
 /**
