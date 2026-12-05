@@ -12,6 +12,8 @@ see:Request patches
 back
 back
 see:All apps
+tap:Search apps
+type:youtube
 tap:YouTube
 see:Patch and install
 tap:See all patches
@@ -27,7 +29,7 @@ see:Ready to patch
 back
 see:Patch and install
 tap:Close
-see:All apps
+see:Best match
 back
 see:Apps
 tap:Sources
