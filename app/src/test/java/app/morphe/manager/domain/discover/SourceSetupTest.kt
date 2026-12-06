@@ -83,6 +83,16 @@ class SourceSetupTest {
     }
 
     @Test
+    fun `Morphe's own source is recommended wherever it patches the app, at its newest version`() {
+        // Source 0, Morphe's, patches only the older version, with fewer patches than source 1
+        val options = options(
+            sources = listOf(source(0, patch("M", "1.0")), source(1, patch("A", "2.0", "1.0"), patch("B", "2.0", "1.0"))),
+            versions = listOf(target(0, "1.0"), target(1, "2.0"), target(1, "1.0"))
+        )
+        assertEquals(SourceSetup("1.0", 0), options.recommended)
+    }
+
+    @Test
     fun `switching version keeps the source where it patches that version`() {
         assertEquals(SourceSetup("1.0", 1), twoSources.withVersion(SourceSetup("2.0", 1), "1.0"))
     }

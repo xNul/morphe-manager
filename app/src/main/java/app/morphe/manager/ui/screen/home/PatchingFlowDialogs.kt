@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.morphe.manager.R
+import app.morphe.manager.domain.apk.ApkOffer
 import app.morphe.manager.domain.apk.InstalledApkInfo
 import app.morphe.manager.domain.apk.SavedApkInfo
 import app.morphe.manager.domain.bundles.*
@@ -68,6 +69,9 @@ import com.composables.icons.materialsymbols.rounded.*
  *
  * [hiddenSourceCount] names the sources the app is kept from, whose versions are missing from
  * the list, so the user is told where that choice is undone.
+ *
+ * [storeOffer] is the version a store can hand over, offered first with [onDownloadFromStore]
+ * when it is the one asked for. Finding the APK through a helper or the browser stays beside it.
  */
 @Composable
 internal fun DialogHostScope.ApkAvailabilityDialog(
@@ -88,7 +92,9 @@ internal fun DialogHostScope.ApkAvailabilityDialog(
     onHaveApk: () -> Unit,
     onNeedApk: () -> Unit,
     onUseSaved: () -> Unit,
-    onUseInstalled: () -> Unit
+    onUseInstalled: () -> Unit,
+    storeOffer: ApkOffer? = null,
+    onDownloadFromStore: () -> Unit = {}
 ) {
     // Every check below still runs against the full set: an APK already on the device stays
     // usable whatever the experimental toggle says, it is only the picker that narrows
@@ -135,6 +141,15 @@ internal fun DialogHostScope.ApkAvailabilityDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Defaults.SpaceSmall)
             ) {
+                storeOffer?.let { offer ->
+                    AppDialogButton(
+                        text = stringResource(R.string.apk_download_from_play),
+                        onClick = onDownloadFromStore,
+                        icon = MaterialSymbols.Rounded.Shop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 // Main action buttons
                 AppDialogButtonRow(
                     primaryText = stringResource(R.string.home_apk_availability_find),

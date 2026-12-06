@@ -8,6 +8,7 @@ package app.morphe.manager.domain.discover
 import androidx.compose.runtime.Immutable
 import app.morphe.manager.domain.bundles.BundledAppTarget
 import app.morphe.manager.domain.bundles.offered
+import app.morphe.manager.domain.repository.PatchBundleRepository.Companion.DEFAULT_SOURCE_UID
 import app.morphe.manager.patcher.patch.PatchBundleInfo
 import app.morphe.patcher.patch.AppTarget
 
@@ -47,8 +48,13 @@ data class SourceSetup(val version: String?, val sourceUid: Int)
  */
 @Immutable
 class SourceSetupOptions(val versions: List<SetupVersion>, private val allSources: List<DiscoverSource>) {
-    /** The newest version any source patches, from the source with the most patches at it. */
-    val recommended: SourceSetup? = versions.firstOrNull()?.let { newest ->
+    /**
+     * Morphe's own source at the newest version it patches, where it patches the app. Otherwise the
+     * newest version any source patches, from the source with the most patches at it.
+     */
+    val recommended: SourceSetup? = versions.firstNotNullOfOrNull { offered ->
+        offered.sources.firstOrNull { it.uid == DEFAULT_SOURCE_UID }?.let { SourceSetup(offered.version, it.uid) }
+    } ?: versions.firstOrNull()?.let { newest ->
         SourceSetup(newest.version, newest.sources.first().uid)
     }
 
