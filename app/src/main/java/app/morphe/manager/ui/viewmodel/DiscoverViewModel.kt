@@ -30,7 +30,7 @@ import app.morphe.manager.domain.discover.sortedFor
 import app.morphe.manager.domain.discover.sourceSetupOptions
 import app.morphe.manager.domain.repository.InstalledAppRepository
 import app.morphe.manager.domain.repository.PatchBundleRepository
-import app.morphe.manager.domain.apk.ApkDownloader
+import app.morphe.manager.domain.apk.ApkDownloads
 import app.morphe.manager.domain.apk.ApkOffer
 import app.morphe.manager.domain.repository.PatchIndexRepository
 import app.morphe.manager.domain.repository.PlayStoreRepository
@@ -117,7 +117,7 @@ class DiscoverViewModel(
     pm: PM,
     private val localApkSources: LocalApkSources,
     private val playStore: PlayStoreRepository,
-    private val apkDownloader: ApkDownloader,
+    private val apkDownloads: ApkDownloads,
     patchIndex: PatchIndexRepository,
     blocklist: BlocklistRepository,
     prefs: PreferencesManager,
@@ -273,7 +273,7 @@ class DiscoverViewModel(
         withContext(Dispatchers.IO) { localApkSources.saved(packageName) }
 
     /** The version of [packageName] a store can hand over, null when none has one to offer. */
-    suspend fun storeOffer(packageName: String): ApkOffer? = apkDownloader.find(packageName)
+    suspend fun storeOffer(packageName: String, version: String?): ApkOffer? = apkDownloads.find(packageName, version)
 
     /** Free storage where patching works, read fresh, as it changes while the user looks. */
     fun freeStorageBytes(): Long = StatFs(app.filesDir.absolutePath).availableBytes

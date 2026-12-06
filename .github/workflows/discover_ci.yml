@@ -77,9 +77,11 @@ jobs:
         run: ./gradlew :app:lint --stacktrace
 
       # The release build runs R8, which the debug build skips; without a keystore it signs with the debug key
+      # APKMirror's API credential is a secret; without it the build leaves APKMirror out
       - name: Build debug and release APKs
         env:
           _JAVA_OPTIONS: "-Djava.awt.headless=true"
+          APKMIRROR_AUTH: ${{ secrets.APKMIRROR_AUTH }}
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
       - name: Upload debug APK

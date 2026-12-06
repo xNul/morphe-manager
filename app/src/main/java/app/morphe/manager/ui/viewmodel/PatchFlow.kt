@@ -108,7 +108,7 @@ data class InvalidSignatureDialogState(
  *   patched build under the same package name is not. Null until it is looked up.
  * @param downloadUrl Where the APK is downloaded from, the unfollowed search link until the
  *   redirect lands.
- * @param storeOffer The version a store can hand over, see [ApkDownloader], null until it is
+ * @param storeOffer The version a store can hand over, see [ApkDownloads], null until it is
  *   looked up or when there is none.
  * @param downloadsByItself Whether the run fetches the APK from a store by itself where one has
  *   the version, as a run from Discover does, rather than asking where the APK comes from.
@@ -167,7 +167,7 @@ class PatchFlow(
     private val patcherProcesses: PatcherProcesses,
     private val runPlanner: RunPlanner,
     downloadedApkFinder: DownloadedApkFinder,
-    private val apkDownloader: ApkDownloader
+    private val apkDownloads: ApkDownloads
 ) : ApkDownloadHelperHost {
     /** The dialogs the flow has open, see [HomeDialog]. */
     val dialogs = HomeDialogStack()
@@ -452,7 +452,9 @@ class PatchFlow(
         // A run that downloads by itself waits for the store's answer; any other shows the dialog
         // at once, which offers the store's version as soon as it is known
         val offerJob = scope.launch {
-            val offer = withTimeoutOrNull(STORE_LOOKUP_TIMEOUT_MS) { apkDownloader.find(packageName) }
+            val offer = withTimeoutOrNull(STORE_LOOKUP_TIMEOUT_MS) {
+                apkDownloads.find(packageName, session?.requestedVersion)
+            }
             session = session?.takeIf { it.packageName == packageName }?.copy(storeOffer = offer)
         }
         if (session?.downloadsByItself == true) offerJob.join()
@@ -679,7 +681,7 @@ class PatchFlow(
         storeDownloadJob = scope.launch {
             storeDownload = 0f
             val file = try {
-                apkDownloader.download(offer) { done ->
+                apkDownloads.download(offer) { done ->
                     // A step at a time, as each block read reports
                     if (done - (storeDownload ?: 0f) >= 0.01f || done == 1f) storeDownload = done
                 }

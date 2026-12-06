@@ -18,18 +18,15 @@ import com.aurora.gplayapi.model.AppFile
 import com.aurora.gplayapi.session.DefaultPlaySessions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.coroutines.coroutineContext
 
 /**
  * Fetches the current version of an app from Google Play, the developer's own files, with no
@@ -42,6 +39,8 @@ class PlayApkDownloader(
     private val http: OkHttpClient,
     private val prefs: PreferencesManager
 ) : ApkDownloader {
+    override val store = ApkStore.GOOGLE_PLAY
+
     private val client by lazy {
         val engine = OkHttpEngine(http)
         PlayClient(engine, DefaultPlaySessions(engine, device(), Locale.getDefault()))
@@ -55,15 +54,16 @@ class PlayApkDownloader(
         DeviceRegistry.default
     }
 
-    override suspend fun find(packageName: String): ApkOffer? {
+    override suspend fun find(packageName: String, version: String?): ApkOffer? {
         if (!prefs.discoverGooglePlay.flow.first()) return null
         return try {
             withContext(Dispatchers.IO) {
                 val details = client.apps.details(packageName)
                 // A paid app is not handed out without the account that bought it
                 details.takeIf { it.isFree && it.versionCode > 0 && it.versionName.isNotBlank() }?.let {
-                    ApkOffer(packageName, it.versionName, it.versionCode, it.size, it.offerType)
+                    ApkOffer(packageName, it.versionName, it.versionCode, it.size, store, it.offerType.toString())
                 }.also { Log.d(LOG_TAG, "Google Play has $packageName at ${it?.version}") }
+                    ?.takeIf { version == null || it.version == version }
             }
         } catch (e: CancellationException) {
             throw e
@@ -74,7 +74,7 @@ class PlayApkDownloader(
     }
 
     override suspend fun download(offer: ApkOffer, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val files = client.delivery.resolve(offer.packageName, offer.versionCode, offer.offerType)
+        val files = client.delivery.resolve(offer.packageName, offer.versionCode, offer.reference.toInt())
             // Expansion files are the app's data, not its code, and patching needs none of them
             .filter { it.type == AppFile.Type.BASE || it.type == AppFile.Type.SPLIT }
         if (files.none { it.type == AppFile.Type.BASE }) throw IOException("Google Play sent no base APK")
@@ -85,7 +85,7 @@ class PlayApkDownloader(
             var done = 0L
             val downloaded = files.map { file ->
                 File(dir, file.name).also { target ->
-                    fetch(file, target) { read ->
+                    http.fetch(Request.Builder().url(file.url).build(), target, file.sha256) { read ->
                         done += read
                         onProgress((done.toFloat() / total).coerceAtMost(1f))
                     }
@@ -97,31 +97,6 @@ class PlayApkDownloader(
         } catch (e: Throwable) {
             dir.deleteRecursively()
             throw e
-        }
-    }
-
-    /** Downloads [file] to [target], checking it against the hash Play gives. */
-    private suspend fun fetch(file: AppFile, target: File, onRead: (Long) -> Unit) {
-        val digest = MessageDigest.getInstance("SHA-256")
-        http.newCall(Request.Builder().url(file.url).build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Google Play answered ${response.code} for ${file.name}")
-            response.body.byteStream().use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        onRead(read.toLong())
-                    }
-                }
-            }
-        }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        if (file.sha256.isNotEmpty() && !file.sha256.equals(hash, ignoreCase = true)) {
-            throw IOException("${file.name} does not match the hash Google Play gave")
         }
     }
 
@@ -140,6 +115,5 @@ class PlayApkDownloader(
     private companion object {
         const val DEVICE_ID = "native"
         const val DOWNLOAD_DIR = "play_download"
-        const val BUFFER_SIZE = 64 * 1024
     }
 }

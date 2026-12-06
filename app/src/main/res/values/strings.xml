@@ -1581,12 +1581,21 @@ Details: %2$s"</string>
     <!-- %1$s is an app version, such as v21.30.216 -->
     <string name="discover_apk_saved_copy">Saved copy of %1$s</string>
     <string name="discover_apk_found_next">You\'ll find or pick it next</string>
-    <!-- On Ready to patch: the APK will be downloaded from Google Play, with its size, e.g. "From Google Play · 152 MB" -->
-    <string name="discover_apk_from_play">From Google Play · %1$s</string>
-    <!-- Button of the APK dialog: downloads the original APK from Google Play, with its version, e.g. "Download from Google Play (v21.45.90)" -->
-    <string name="apk_download_from_play">Download from Google Play</string>
-    <!-- Over the screen while the original APK downloads from Google Play -->
-    <string name="apk_downloading_from_play">Downloading from Google Play</string>
+    <!-- On Ready to patch: the store the APK will be downloaded from, with its size, e.g. "From Google Play · 152 MB" -->
+    <string name="discover_apk_from">From %1$s · %2$s</string>
+    <!-- On Ready to patch: the store the APK will be downloaded from, its size unknown, e.g. "From APKMirror" -->
+    <string name="discover_apk_from_store">From %1$s</string>
+    <string name="discover_apk_looking">Looking for a download…</string>
+    <string name="discover_apk_not_found_title">No download found</string>
+    <!-- %1$s is an app version, such as v21.30.216 -->
+    <string name="discover_apk_not_found">None of the stores Morphe downloads from has %1$s for this device. You\'ll find the APK or pick a file next</string>
+    <!-- Button of the APK dialog: downloads the original APK from a store, e.g. "Download from APKMirror" -->
+    <string name="apk_download_from">Download from %1$s</string>
+    <!-- Over the screen while the original APK downloads from a store, e.g. "Downloading from Google Play" -->
+    <string name="apk_downloading_from">Downloading from %1$s</string>
+    <string name="apk_browser_check_title">Quick check</string>
+    <!-- %1$s is a store, such as APKMirror -->
+    <string name="apk_browser_check_message">%1$s wants to check you\'re a person before the download. It goes on by itself once you pass</string>
     <!-- When the download of the original APK fails; the APK dialog opens with the other ways to it -->
     <string name="apk_download_failed">Couldn\'t download the APK. Find it another way</string>
     <string name="discover_open_storage_settings">Open storage settings</string>
