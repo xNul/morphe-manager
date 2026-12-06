@@ -108,6 +108,10 @@ data class InvalidSignatureDialogState(
  *   patched build under the same package name is not. Null until it is looked up.
  * @param downloadUrl Where the APK is downloaded from, the unfollowed search link until the
  *   redirect lands.
+ * @param storeOffer The version a store can hand over, see [ApkDownloader], null until it is
+ *   looked up or when there is none.
+ * @param downloadsByItself Whether the run fetches the APK from a store by itself where one has
+ *   the version, as a run from Discover does, rather than asking where the APK comes from.
  */
 data class PatchFlowSession(
     val packageName: String?,
@@ -126,11 +130,19 @@ data class PatchFlowSession(
     /** Sources the app is kept from, which the APK dialog says how to bring back. */
     val hiddenSources: Int = 0,
     /** Whether the patches are picked by hand even in simple mode, see [RunRequest.selectByHand]. */
-    val selectByHand: Boolean = false
+    val selectByHand: Boolean = false,
+    val storeOffer: ApkOffer? = null,
+    val downloadsByItself: Boolean = false
 ) {
     /** The version an APK is looked for at. */
     val requestedVersion: String? get() = (selectedVersion?.target ?: recommendedVersion)?.version
+
+    /** [storeOffer] when it is the version the run asks for, or the run takes any. */
+    val offerForRequest: ApkOffer? get() = storeOffer?.takeIf { requestedVersion == null || it.version == requestedVersion }
 }
+
+/** How long a run waits for a store to say which version it has, before it asks the user instead. */
+private const val STORE_LOOKUP_TIMEOUT_MS = 10_000L
 
 /**
  * Sets up a run of the patcher for one app: finds the APK through the dialogs in [dialogs], checks
@@ -154,7 +166,8 @@ class PatchFlow(
     expertModePanel: SelectionPanelController,
     private val patcherProcesses: PatcherProcesses,
     private val runPlanner: RunPlanner,
-    downloadedApkFinder: DownloadedApkFinder
+    downloadedApkFinder: DownloadedApkFinder,
+    private val apkDownloader: ApkDownloader
 ) : ApkDownloadHelperHost {
     /** The dialogs the flow has open, see [HomeDialog]. */
     val dialogs = HomeDialogStack()
@@ -177,6 +190,11 @@ class PatchFlow(
     /** True while a picked APK is loaded and checked in the background. */
     var processingApkSelection by mutableStateOf(false)
         private set
+
+    /** How far the APK download from a store is, from 0 to 1, null while none runs. */
+    var storeDownload by mutableStateOf<Float?>(null)
+        private set
+    private var storeDownloadJob: Job? = null
 
     var loadingInstalledApps by mutableStateOf(false)
         private set
@@ -291,7 +309,8 @@ class PatchFlow(
                 recommendedVersion = version?.target ?: sourceVersions.recommended(),
                 selectedVersion = version ?: sourceVersions.recommendedEntry(),
                 versionPicked = true,
-                selectByHand = selectByHand
+                selectByHand = selectByHand,
+                downloadsByItself = true
             )
         }
         patcherProcesses.startAhead()
@@ -430,6 +449,13 @@ class PatchFlow(
             applyInstalledAppSource(installedJob.await(), offersApk = expertMode)
             session = session?.copy(hiddenSources = hiddenJob.await())
         }
+        // A run that downloads by itself waits for the store's answer; any other shows the dialog
+        // at once, which offers the store's version as soon as it is known
+        val offerJob = scope.launch {
+            val offer = withTimeoutOrNull(STORE_LOOKUP_TIMEOUT_MS) { apkDownloader.find(packageName) }
+            session = session?.takeIf { it.packageName == packageName }?.copy(storeOffer = offer)
+        }
+        if (session?.downloadsByItself == true) offerJob.join()
 
         val current = session ?: return
         val shouldAutoUseSaved = !expertMode &&
@@ -440,6 +466,8 @@ class PatchFlow(
         if (shouldAutoUseSaved) {
             // Skip dialog and use saved APK directly
             handleSavedApkSelection()
+        } else if (current.downloadsByItself && session?.offerForRequest != null) {
+            downloadFromStore()
         } else {
             // Show dialog
             dialogs.advanceTo(HomeDialog.ApkAvailability)
@@ -641,6 +669,47 @@ class PatchFlow(
     }
 
     /**
+     * Downloads the version a store offers for the run, see [PatchFlowSession.offerForRequest],
+     * and goes on with it as with a file picked. A download that fails or is cancelled leaves the
+     * APK dialog, with every other way to the APK.
+     */
+    fun downloadFromStore() {
+        val offer = session?.offerForRequest ?: return
+        storeDownloadJob?.cancel()
+        storeDownloadJob = scope.launch {
+            storeDownload = 0f
+            val file = try {
+                apkDownloader.download(offer) { done ->
+                    // A step at a time, as each block read reports
+                    if (done - (storeDownload ?: 0f) >= 0.01f || done == 1f) storeDownload = done
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Couldn't download ${offer.packageName} from the store", e)
+                messages.show(R.string.apk_download_failed)
+                dialogs.advanceTo(HomeDialog.ApkAvailability)
+                return@launch
+            } finally {
+                storeDownload = null
+            }
+            try {
+                loadApk(Uri.fromFile(file))
+            } finally {
+                file.parentFile?.deleteRecursively()
+            }
+        }
+    }
+
+    /** Stops the store download, for the user to find the APK another way. */
+    fun cancelStoreDownload() {
+        storeDownloadJob?.cancel()
+        storeDownloadJob = null
+        storeDownload = null
+        if (session != null) dialogs.advanceTo(HomeDialog.ApkAvailability)
+    }
+
+    /**
      * Handle APK file selection.
      */
     fun handleApkSelection(uri: Uri?) {
@@ -649,32 +718,35 @@ class PatchFlow(
             if (dialogs.entries.all { it is HomeDialog.Underlay }) endRun()
             return
         }
-        scope.launch {
-            processingApkSelection = true
-            try {
-                when (val result = apks.load(uri)) {
-                    is ApkLoadResult.Success -> {
-                        pickedApk = result
-                        // A run for any app is named by the section it started from until the file
-                        // says which app it is, as the installed app picker names it by its label
-                        session = session?.let { current ->
-                            if (current.packageName == null) {
-                                current.copy(appName = appNameFor(result.app.packageName))
-                            } else current
-                        }
-                        // Picked in place of the one held for a warning, which it takes the run over from
-                        heldApp?.discard()
-                        heldApp = null
-                        processSelectedApp(result.app, apkCertificates = result.certificates)
+        scope.launch { loadApk(uri) }
+    }
+
+    /** Loads and checks the APK at [uri], then goes on with the run as [processSelectedApp] decides. */
+    private suspend fun loadApk(uri: Uri) {
+        processingApkSelection = true
+        try {
+            when (val result = apks.load(uri)) {
+                is ApkLoadResult.Success -> {
+                    pickedApk = result
+                    // A run for any app is named by the section it started from until the file
+                    // says which app it is, as the installed app picker names it by its label
+                    session = session?.let { current ->
+                        if (current.packageName == null) {
+                            current.copy(appName = appNameFor(result.app.packageName))
+                        } else current
                     }
-                    is ApkLoadResult.Unreadable -> messages.show(R.string.home_invalid_apk_unreadable)
-                    is ApkLoadResult.NotAnApk -> messages.show(R.string.home_invalid_apk_not_an_apk)
-                    is ApkLoadResult.AlreadyPatched -> messages.show(R.string.home_invalid_apk_already_patched)
-                    is ApkLoadResult.IoError -> messages.show(R.string.home_invalid_apk_io_error)
+                    // Picked in place of the one held for a warning, which it takes the run over from
+                    heldApp?.discard()
+                    heldApp = null
+                    processSelectedApp(result.app, apkCertificates = result.certificates)
                 }
-            } finally {
-                processingApkSelection = false
+                is ApkLoadResult.Unreadable -> messages.show(R.string.home_invalid_apk_unreadable)
+                is ApkLoadResult.NotAnApk -> messages.show(R.string.home_invalid_apk_not_an_apk)
+                is ApkLoadResult.AlreadyPatched -> messages.show(R.string.home_invalid_apk_already_patched)
+                is ApkLoadResult.IoError -> messages.show(R.string.home_invalid_apk_io_error)
             }
+        } finally {
+            processingApkSelection = false
         }
     }
 
@@ -1349,6 +1421,7 @@ class PatchFlow(
     /** Gives up the run being set up, the APK held for it and the dialogs it went through included. */
     private fun endRun() {
         downloadRedirectJob?.cancel()
+        storeDownloadJob?.cancel()
         downloadedApk.clear()
         heldApp?.discard()
         heldApp = null

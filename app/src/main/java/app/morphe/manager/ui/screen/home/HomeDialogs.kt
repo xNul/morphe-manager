@@ -43,6 +43,8 @@ import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.NewSourceOptions
 import app.morphe.manager.ui.model.SourceScope
 import app.morphe.manager.domain.apk.SavedApkInfo
+import app.morphe.manager.domain.apk.ApkOffer
+import kotlin.math.roundToInt
 import app.morphe.manager.domain.discover.CommunitySource
 import app.morphe.manager.domain.discover.SourceSetup
 import app.morphe.manager.ui.screen.discover.ChooseSourcesDialog
@@ -79,6 +81,17 @@ fun HomeDialogs(
     // APK selection processing overlay - blocks interaction while APK is loaded/validated in background
     Overlay(visible = flow.processingApkSelection) {
         PulsingLogoWithCaption(caption = stringResource(R.string.processing_apk))
+    }
+
+    // The original APK downloading from a store, which the user can stop to find it another way
+    Overlay(visible = flow.storeDownload != null) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Defaults.SpaceLarge)) {
+            PulsingLogoWithCaption(
+                caption = stringResource(R.string.apk_downloading_from_play),
+                counter = "${((flow.storeDownload ?: 0f) * 100).roundToInt()}%"
+            )
+            AppDialogOutlinedButton(text = stringResource(android.R.string.cancel), onClick = flow::cancelStoreDownload)
+        }
     }
 
     // Kept outside the dialogs so the picker state survives the download dialog's exit animation
@@ -299,6 +312,9 @@ private fun DialogHostScope.PatchFlowDialog(
                 val savedApk by produceState<SavedApkInfo?>(initialValue = null, app) {
                     value = discoverViewModel.savedApk(app.packageName)
                 }
+                val storeOffer by produceState<ApkOffer?>(initialValue = null, app) {
+                    value = discoverViewModel.storeOffer(app.packageName)
+                }
                 // Read as it opens, so a user back from freeing space sees the space they freed
                 val freeBytes = remember(setup) { discoverViewModel.freeStorageBytes() }
                 ReadyToPatchDialog(
@@ -308,6 +324,7 @@ private fun DialogHostScope.PatchFlowDialog(
                     canChange = setupOptions != null && !nothingToPick,
                     expertMode = expertMode,
                     savedApk = savedApk,
+                    storeOffer = storeOffer,
                     freeBytes = freeBytes,
                     onDismiss = { readyOpen = false },
                     onChange = {
@@ -363,6 +380,8 @@ private fun DialogHostScope.PatchFlowDialog(
             installedApkInfo = session.installedApk,
             installedAppVersion = session.installedVersion,
             hiddenSourceCount = session.hiddenSources,
+            storeOffer = session.offerForRequest,
+            onDownloadFromStore = flow::downloadFromStore,
             onDismiss = flow::backFromApkSource,
             onHaveApk = storagePickerLauncher,
             onNeedApk = { apkDownloadHelpers.showInstructions(flow::showDownloadInstructions) },

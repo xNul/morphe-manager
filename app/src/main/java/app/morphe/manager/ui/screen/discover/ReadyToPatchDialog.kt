@@ -5,6 +5,9 @@
 
 package app.morphe.manager.ui.screen.discover
 
+import android.text.format.Formatter
+import androidx.compose.ui.platform.LocalContext
+import app.morphe.manager.domain.apk.ApkOffer
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +43,7 @@ import com.composables.icons.materialsymbols.rounded.*
  *   only one source patches leaves nothing of.
  * @param expertMode Whether the patches are picked next by hand, as they are in expert mode.
  * @param savedApk An APK of the app the user saved before, which a run at its version starts from.
+ * @param storeOffer The version Google Play can hand over, which a run at that version downloads.
  * @param freeBytes Free storage where patching works, warned about below Morphe's threshold.
  * @param onChange Goes back to the picker of the version and source.
  * @param onPatch Starts the run: with the recommended set in simple mode, or [customize] to pick
@@ -54,6 +58,7 @@ fun DialogHostScope.ReadyToPatchDialog(
     canChange: Boolean,
     expertMode: Boolean,
     savedApk: SavedApkInfo?,
+    storeOffer: ApkOffer?,
     freeBytes: Long,
     onDismiss: () -> Unit,
     onChange: () -> Unit,
@@ -161,6 +166,12 @@ fun DialogHostScope.ReadyToPatchDialog(
                         label = stringResource(R.string.discover_original_apk),
                         value = savedApk?.takeIf { it.version == setup.version }
                             ?.let { stringResource(R.string.discover_apk_saved_copy, it.version.withVersionPrefix()) }
+                            ?: storeOffer?.takeIf { setup.version == null || it.version == setup.version }?.let {
+                                stringResource(
+                                    R.string.discover_apk_from_play,
+                                    Formatter.formatShortFileSize(LocalContext.current, it.size)
+                                )
+                            }
                             ?: stringResource(R.string.discover_apk_found_next)
                     )
                 }

@@ -1581,6 +1581,14 @@ Details: %2$s"</string>
     <!-- %1$s is an app version, such as v21.30.216 -->
     <string name="discover_apk_saved_copy">Saved copy of %1$s</string>
     <string name="discover_apk_found_next">You\'ll find or pick it next</string>
+    <!-- On Ready to patch: the APK will be downloaded from Google Play, with its size, e.g. "From Google Play · 152 MB" -->
+    <string name="discover_apk_from_play">From Google Play · %1$s</string>
+    <!-- Button of the APK dialog: downloads the original APK from Google Play, with its version, e.g. "Download from Google Play (v21.45.90)" -->
+    <string name="apk_download_from_play">Download from Google Play</string>
+    <!-- Over the screen while the original APK downloads from Google Play -->
+    <string name="apk_downloading_from_play">Downloading from Google Play</string>
+    <!-- When the download of the original APK fails; the APK dialog opens with the other ways to it -->
+    <string name="apk_download_failed">Couldn\'t download the APK. Find it another way</string>
     <string name="discover_open_storage_settings">Open storage settings</string>
     <!-- %1$s lists the kinds of device, such as TV -->
     <string name="discover_unsupported_form_factor">Its sources only patch it for other devices: %1$s</string>

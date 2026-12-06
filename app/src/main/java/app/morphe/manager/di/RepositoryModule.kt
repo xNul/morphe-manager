@@ -10,6 +10,8 @@
 
 package app.morphe.manager.di
 
+import app.morphe.manager.domain.apk.ApkDownloader
+import app.morphe.manager.domain.apk.PlayApkDownloader
 import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.data.platform.NetworkInfo
 import app.morphe.manager.domain.bundles.RemoteBundleServices
@@ -46,5 +48,6 @@ val repositoryModule = module {
     singleOf(::StorageStatsRepository)
     singleOf(::AppDataResolver)
     singleOf(::PlayStoreRepository)
+    single<ApkDownloader> { PlayApkDownloader(get(), get(), get()) }
     singleOf(::PatchIndexRepository)
 }
