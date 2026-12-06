@@ -43,7 +43,9 @@ import com.composables.icons.materialsymbols.rounded.*
  *   only one source patches leaves nothing of.
  * @param expertMode Whether the patches are picked next by hand, as they are in expert mode.
  * @param savedApk An APK of the app the user saved before, which a run at its version starts from.
- * @param storeOffer The version Google Play can hand over, which a run at that version downloads.
+ * @param storeOffer The APK a store can hand over, which a run at that version downloads.
+ * @param lookingForApk Whether the stores are still being asked, after which no [storeOffer]
+ *   means the user finds the APK, which is called out unless [savedApk] is at the version.
  * @param freeBytes Free storage where patching works, warned about below Morphe's threshold.
  * @param onChange Goes back to the picker of the version and source.
  * @param onPatch Starts the run: with the recommended set in simple mode, or [customize] to pick
@@ -59,6 +61,7 @@ fun DialogHostScope.ReadyToPatchDialog(
     expertMode: Boolean,
     savedApk: SavedApkInfo?,
     storeOffer: ApkOffer?,
+    lookingForApk: Boolean,
     freeBytes: Long,
     onDismiss: () -> Unit,
     onChange: () -> Unit,
@@ -68,6 +71,8 @@ fun DialogHostScope.ReadyToPatchDialog(
     val lowOnStorage = freeBytes < LOW_DISK_SPACE_THRESHOLD_BYTES
     val change = stringResource(R.string.discover_change)
     val anyVersion = stringResource(R.string.discover_any_version)
+    val savedCopy = savedApk?.takeIf { it.version == setup.version }
+    val offer = storeOffer?.takeIf { setup.version == null || it.version == setup.version }
 
     ListDialog(
         onDismissRequest = onDismiss,
@@ -120,6 +125,15 @@ fun DialogHostScope.ReadyToPatchDialog(
                 )
             }
 
+            if (savedCopy == null && offer == null && !lookingForApk) item(key = "apk") {
+                Notice(
+                    title = stringResource(R.string.discover_apk_not_found_title),
+                    text = stringResource(R.string.discover_apk_not_found, setup.version?.withVersionPrefix() ?: anyVersion),
+                    tone = SemanticTone.Warning,
+                    icon = MaterialSymbols.Rounded.Warning
+                )
+            }
+
             item(key = "setup") {
                 LabeledSection {
                     InfoRow(
@@ -164,15 +178,17 @@ fun DialogHostScope.ReadyToPatchDialog(
                     InfoRow(
                         icon = MaterialSymbols.Rounded.Android,
                         label = stringResource(R.string.discover_original_apk),
-                        value = savedApk?.takeIf { it.version == setup.version }
-                            ?.let { stringResource(R.string.discover_apk_saved_copy, it.version.withVersionPrefix()) }
-                            ?: storeOffer?.takeIf { setup.version == null || it.version == setup.version }?.let {
-                                stringResource(
-                                    R.string.discover_apk_from_play,
-                                    Formatter.formatShortFileSize(LocalContext.current, it.size)
-                                )
-                            }
-                            ?: stringResource(R.string.discover_apk_found_next)
+                        value = when {
+                            savedCopy != null -> stringResource(R.string.discover_apk_saved_copy, savedCopy.version.withVersionPrefix())
+                            offer != null && offer.size > 0 -> stringResource(
+                                R.string.discover_apk_from,
+                                offer.store.displayName,
+                                Formatter.formatShortFileSize(context, offer.size)
+                            )
+                            offer != null -> stringResource(R.string.discover_apk_from_store, offer.store.displayName)
+                            lookingForApk -> stringResource(R.string.discover_apk_looking)
+                            else -> stringResource(R.string.discover_apk_found_next)
+                        }
                     )
                 }
             }

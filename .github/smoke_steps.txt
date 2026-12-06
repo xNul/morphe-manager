@@ -25,7 +25,9 @@ tap:Continue
 see:Ready to patch
 see:Customize
 tap:Patch and install
+tap:Cancel
 see:Need help finding the APK?
+see:Download from APKMirror
 back
 see:Ready to patch
 back

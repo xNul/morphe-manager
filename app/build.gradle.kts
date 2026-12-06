@@ -1,6 +1,7 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 import kotlin.random.Random
 
 plugins {
@@ -256,6 +257,16 @@ val embeddedJvmAssets = tasks.register<EmbeddedJvmAssetsTask>("embeddedJvmAssets
 /** Whether to build without the baseline profile of the app, for scripts/record-baseline-profile.py to record a new one. */
 val recordProfile = project.hasProperty("recordProfile")
 
+/**
+ * The credential APKMirror issues a client for its API, as `user:password` in Base64, from
+ * `apkmirror.auth` in local.properties or the APKMIRROR_AUTH environment variable. Kept out of the
+ * repository; without it the APK downloader leaves APKMirror out.
+ */
+val apkMirrorAuth: String = rootProject.file("local.properties")
+    .takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use { load(it) } }.getProperty("apkmirror.auth") }
+    ?: System.getenv("APKMIRROR_AUTH").orEmpty()
+
 android {
     namespace = "app.morphe.manager"
     compileSdk {
@@ -283,6 +294,7 @@ android {
         buildConfigField("String[]", "EMBEDDED_JVM_ABIS", embeddedJvmAbis)
         buildConfigField("String", "EMBEDDED_JVM_ID", "\"$embeddedJvmId\"")
         buildConfigField("String", "EMBEDDED_JVM_LAUNCHER_LIBRARY", "\"$embeddedJvmLauncherLibrary\"")
+        buildConfigField("String", "APKMIRROR_AUTH", "\"$apkMirrorAuth\"")
 
         // The launcher is plain C, which needs no C++ runtime
         @Suppress("UnstableApiUsage")

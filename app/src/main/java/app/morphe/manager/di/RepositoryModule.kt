@@ -10,7 +10,9 @@
 
 package app.morphe.manager.di
 
-import app.morphe.manager.domain.apk.ApkDownloader
+import app.morphe.manager.domain.apk.ApkDownloads
+import app.morphe.manager.domain.apk.ApkMirrorDownloader
+import app.morphe.manager.domain.apk.BrowserChecks
 import app.morphe.manager.domain.apk.PlayApkDownloader
 import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.data.platform.NetworkInfo
@@ -48,6 +50,9 @@ val repositoryModule = module {
     singleOf(::StorageStatsRepository)
     singleOf(::AppDataResolver)
     singleOf(::PlayStoreRepository)
-    single<ApkDownloader> { PlayApkDownloader(get(), get(), get()) }
+    singleOf(::BrowserChecks)
+    singleOf(::PlayApkDownloader)
+    singleOf(::ApkMirrorDownloader)
+    singleOf(::ApkDownloads)
     singleOf(::PatchIndexRepository)
 }

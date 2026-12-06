@@ -6,13 +6,14 @@
 package app.morphe.manager.ui.viewmodel
 
 import app.morphe.manager.domain.apk.ApkOffer
+import app.morphe.manager.domain.apk.ApkStore
 import app.morphe.patcher.patch.AppTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class StoreOfferTest {
-    private val offer = ApkOffer("com.reddit.frontpage", "2026.48.1", 2648030, 100, offerType = 1)
+    private val offer = ApkOffer("com.reddit.frontpage", "2026.48.1", 2648030, 100, ApkStore.GOOGLE_PLAY, reference = "1")
 
     private fun session(version: String?) = PatchFlowSession(
         packageName = "com.reddit.frontpage",

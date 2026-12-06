@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.morphe.manager.R
 import app.morphe.manager.domain.apk.ApkOffer
+import app.morphe.manager.domain.apk.ApkStore
 import app.morphe.manager.domain.apk.InstalledApkInfo
 import app.morphe.manager.domain.apk.SavedApkInfo
 import app.morphe.manager.domain.bundles.*
@@ -143,9 +144,9 @@ internal fun DialogHostScope.ApkAvailabilityDialog(
             ) {
                 storeOffer?.let { offer ->
                     AppDialogButton(
-                        text = stringResource(R.string.apk_download_from_play),
+                        text = stringResource(R.string.apk_download_from, offer.store.displayName),
                         onClick = onDownloadFromStore,
-                        icon = MaterialSymbols.Rounded.Shop,
+                        icon = if (offer.store == ApkStore.GOOGLE_PLAY) MaterialSymbols.Rounded.Shop else MaterialSymbols.Rounded.Download,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

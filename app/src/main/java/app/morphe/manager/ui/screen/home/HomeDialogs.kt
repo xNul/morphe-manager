@@ -47,6 +47,7 @@ import app.morphe.manager.domain.apk.ApkOffer
 import kotlin.math.roundToInt
 import app.morphe.manager.domain.discover.CommunitySource
 import app.morphe.manager.domain.discover.SourceSetup
+import app.morphe.manager.ui.screen.discover.BrowserCheckHost
 import app.morphe.manager.ui.screen.discover.ChooseSourcesDialog
 import app.morphe.manager.ui.screen.discover.DiscoverAppDialog
 import app.morphe.manager.ui.screen.discover.ReadyToPatchDialog
@@ -87,12 +88,17 @@ fun HomeDialogs(
     Overlay(visible = flow.storeDownload != null) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Defaults.SpaceLarge)) {
             PulsingLogoWithCaption(
-                caption = stringResource(R.string.apk_downloading_from_play),
+                caption = stringResource(
+                    R.string.apk_downloading_from,
+                    flow.session?.offerForRequest?.store?.displayName.orEmpty()
+                ),
                 counter = "${((flow.storeDownload ?: 0f) * 100).roundToInt()}%"
             )
             AppDialogOutlinedButton(text = stringResource(android.R.string.cancel), onClick = flow::cancelStoreDownload)
         }
     }
+    // A store's check that a person is there, which the download waits on
+    BrowserCheckHost()
 
     // Kept outside the dialogs so the picker state survives the download dialog's exit animation
     WithApkDownloadHelpers(
@@ -312,8 +318,10 @@ private fun DialogHostScope.PatchFlowDialog(
                 val savedApk by produceState<SavedApkInfo?>(initialValue = null, app) {
                     value = discoverViewModel.savedApk(app.packageName)
                 }
-                val storeOffer by produceState<ApkOffer?>(initialValue = null, app) {
-                    value = discoverViewModel.storeOffer(app.packageName)
+                var lookingForApk by remember(app, setup.version) { mutableStateOf(true) }
+                val storeOffer by produceState<ApkOffer?>(initialValue = null, app, setup.version) {
+                    value = discoverViewModel.storeOffer(app.packageName, setup.version)
+                    lookingForApk = false
                 }
                 // Read as it opens, so a user back from freeing space sees the space they freed
                 val freeBytes = remember(setup) { discoverViewModel.freeStorageBytes() }
@@ -325,6 +333,7 @@ private fun DialogHostScope.PatchFlowDialog(
                     expertMode = expertMode,
                     savedApk = savedApk,
                     storeOffer = storeOffer,
+                    lookingForApk = lookingForApk,
                     freeBytes = freeBytes,
                     onDismiss = { readyOpen = false },
                     onChange = {
