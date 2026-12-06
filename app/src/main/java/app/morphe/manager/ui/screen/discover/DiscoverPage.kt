@@ -52,7 +52,6 @@ import app.morphe.manager.util.AppDataSource
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNot
 import org.koin.androidx.compose.koinViewModel
 
 /** Cards shown while the sources are read, enough to fill a phone's screen. */
@@ -86,10 +85,10 @@ fun DiscoverPage(
     // Registered inside the page so it outranks the main screen's own back handling
     SearchFieldBackHandler(search)
     LaunchedEffect(search.isFiltering) { viewModel.setSearching(search.isFiltering) }
-    // A search hides the home's rows, which would come back above the list left in view; the
-    // end of a search goes back to the top instead
+    // A search, each change of it and its end start from the top: what was in view is gone, and
+    // the home's rows would come back above where the list was left
     LaunchedEffect(search) {
-        snapshotFlow { search.isFiltering }.drop(1).filterNot { it }.collect { listState.scrollToItem(0) }
+        snapshotFlow { search.isFiltering to search.query.trim() }.drop(1).collect { listState.scrollToItem(0) }
     }
     LaunchedEffect(search.query, search.isFiltering) {
         viewModel.searchPlay(if (search.isFiltering) search.query else "")
@@ -183,7 +182,7 @@ fun DiscoverPage(
                         )
                     }
                 }
-            } else if (playEnabled && ready != null) {
+            } else if (ready != null && ready.apps.isNotEmpty()) {
                 homeRows(
                     rows = homeRows,
                     onAppClick = onAppClick,
@@ -320,6 +319,7 @@ private fun PlayAppCard(listing: PlayListing, onClick: () -> Unit, modifier: Mod
 private val DiscoverSort.labelRes: Int
     get() = when (this) {
         DiscoverSort.BEST_MATCH -> R.string.discover_sort_best_match
+        DiscoverSort.POPULAR -> R.string.discover_sort_popular
         DiscoverSort.PATCHES -> R.string.discover_sort_patches
         DiscoverSort.NAME -> R.string.discover_sort_name
     }

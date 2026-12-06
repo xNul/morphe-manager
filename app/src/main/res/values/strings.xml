@@ -1535,6 +1535,8 @@ Details: %2$s"</string>
     <string name="discover_all_apps">All apps</string>
     <!-- Orders the Discover list can be put in: most patches first, or by name -->
     <string name="discover_sort_patches">Patches</string>
+    <!-- Order of Discover's apps: most installed on Google Play first -->
+    <string name="discover_sort_popular">Popular</string>
     <string name="discover_sort_name">A–Z</string>
     <!-- Order of the apps by how closely they match a search, offered only while searching -->
     <string name="discover_sort_best_match">Best match</string>
@@ -1602,6 +1604,8 @@ Details: %2$s"</string>
     <string name="discover_not_patched">None of your sources patch this app</string>
     <!-- Heading over Discover's rows of apps the sources patch, grouped by Google Play's categories -->
     <string name="discover_with_patches">With patches</string>
+    <!-- A row on Discover: the apps the community patches website features -->
+    <string name="discover_featured">Featured</string>
     <!-- A row on Discover: the apps the sources patch, those with the most patches first -->
     <string name="discover_most_patches">Most patches</string>
     <!-- A row on Discover: Google Play's chart of the most installed free apps -->
@@ -1610,6 +1614,8 @@ Details: %2$s"</string>
     <string name="discover_see_all">See all</string>
     <!-- Above Discover's search results, leads to the Google Play category the search names. %1$s is the category, such as "Social" -->
     <string name="discover_category">Category: %1$s</string>
+    <!-- Main button on the page of an app only sources the user has not added patch -->
+    <string name="discover_add_source">Add source</string>
     <string name="discover_collection_empty">Couldn\'t reach Google Play</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>

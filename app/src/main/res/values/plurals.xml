@@ -55,6 +55,11 @@
         <item quantity="one">%1$s doesn\'t patch %2$s</item>
         <item quantity="other">%1$s don\'t patch %2$s</item>
     </plurals>
+    <!-- On Discover's page of an app: the community sources that patch it, which the user has not added -->
+    <plurals name="discover_community_sources">
+        <item quantity="one">Community source</item>
+        <item quantity="other">Community sources</item>
+    </plurals>
     <!-- Under Discover's title while searching: how many apps the search finds -->
     <plurals name="discover_result_count">
         <item quantity="one">%s app</item>

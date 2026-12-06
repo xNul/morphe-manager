@@ -36,6 +36,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.morphe.manager.R
 import app.morphe.manager.data.room.apps.installed.InstalledApp
+import app.morphe.manager.domain.discover.CommunitySource
 import app.morphe.manager.domain.discover.DeviceSupport
 import app.morphe.manager.domain.discover.DiscoverApp
 import app.morphe.manager.domain.discover.DiscoverAppDetails
@@ -64,6 +65,7 @@ import com.composables.icons.materialsymbols.rounded.*
  * @param onOpenInApps Opens the tracked install's information, as the Apps tab does.
  * @param onShowAllPatches Lists every patch the sources have for the app.
  * @param onRequestPatches Asks the community for patches for an app no source patches.
+ * @param onAddSource Adds a community source, for an app only community sources patch.
  */
 @Composable
 fun DialogHostScope.DiscoverAppDialog(
@@ -74,7 +76,8 @@ fun DialogHostScope.DiscoverAppDialog(
     onPatch: () -> Unit,
     onOpenInApps: (InstalledApp) -> Unit,
     onShowAllPatches: () -> Unit,
-    onRequestPatches: () -> Unit
+    onRequestPatches: () -> Unit,
+    onAddSource: (CommunitySource) -> Unit
 ) {
     // The app's own color, read from every source as the installed app's details read it
     val accentColor = ThemeTraitsDefaults.accentColor(
@@ -82,6 +85,8 @@ fun DialogHostScope.DiscoverAppDialog(
     )
     val details = (page as? DiscoverAppPage.Patched)?.details
     val installedApp = details?.app?.installedApp
+    // The source with the most patches, when no added source patches the app
+    val communityOnly = details?.app?.takeIf { it.sources.isEmpty() }?.communitySources?.firstOrNull()
     val supported = details?.support == DeviceSupport.Supported
 
     ListDialog(
@@ -99,6 +104,14 @@ fun DialogHostScope.DiscoverAppDialog(
                     primaryText = stringResource(R.string.discover_open_in_apps),
                     onPrimaryClick = { onOpenInApps(installedApp) },
                     primaryIcon = MaterialSymbols.Rounded.Apps,
+                    secondaryText = stringResource(R.string.close),
+                    onSecondaryClick = onDismiss
+                )
+
+                communityOnly != null -> AppDialogButtonRow(
+                    primaryText = stringResource(R.string.discover_add_source),
+                    onPrimaryClick = { onAddSource(communityOnly) },
+                    primaryIcon = MaterialSymbols.Rounded.Add,
                     secondaryText = stringResource(R.string.close),
                     onSecondaryClick = onDismiss
                 )
@@ -196,7 +209,7 @@ fun DialogHostScope.DiscoverAppDialog(
                             modifier = Modifier.padding(horizontal = Defaults.SpaceMedium)
                         )
                     }
-                    AppDialogOutlinedButton(
+                    if (details.app.sources.isNotEmpty()) AppDialogOutlinedButton(
                         text = stringResource(R.string.discover_see_all_patches),
                         onClick = onShowAllPatches,
                         icon = MaterialSymbols.Rounded.List,
@@ -358,7 +371,8 @@ private fun DiscoverAppInfo(packageName: String, details: DiscoverAppDetails?) {
             copyText = packageName
         )
         if (details == null) return@LabeledSection
-        if (details.support == DeviceSupport.Supported) {
+        // The versions only added sources name, which an app only community sources patch has none of
+        if (details.support == DeviceSupport.Supported && details.app.sources.isNotEmpty()) {
             SettingsDivider()
             InfoRow(
                 icon = MaterialSymbols.Rounded.Update,
@@ -366,12 +380,22 @@ private fun DiscoverAppInfo(packageName: String, details: DiscoverAppDetails?) {
                 value = details.newestVersion?.withVersionPrefix() ?: stringResource(R.string.discover_any_version)
             )
         }
-        SettingsDivider()
-        InfoRow(
-            icon = MaterialSymbols.Rounded.Folder_code,
-            label = pluralStringResource(R.plurals.discover_sources, details.app.sources.size),
-            value = details.app.sources.joinToString { it.name }
-        )
+        if (details.app.sources.isNotEmpty()) {
+            SettingsDivider()
+            InfoRow(
+                icon = MaterialSymbols.Rounded.Folder_code,
+                label = pluralStringResource(R.plurals.discover_sources, details.app.sources.size),
+                value = details.app.sources.joinToString { it.name }
+            )
+        }
+        if (details.app.communitySources.isNotEmpty()) {
+            SettingsDivider()
+            InfoRow(
+                icon = MaterialSymbols.Rounded.Groups,
+                label = pluralStringResource(R.plurals.discover_community_sources, details.app.communitySources.size),
+                value = details.app.communitySources.joinToString { it.name }
+            )
+        }
     }
 }
 
@@ -395,20 +419,24 @@ private val FormFactor.label: Int
         FormFactor.AUTOMOTIVE -> R.string.form_factor_automotive
     }
 
-/** What the app's card says under its name: its patches, and its sources or the one source it has. */
+/**
+ * What the app's card says under its name: its patches, and its sources or the one source it has,
+ * added or not.
+ */
 @Composable
 internal fun DiscoverApp.detailsLine(): String {
     val patches = maxPatchCount
-    return when (val only = sources.singleOrNull()) {
+    val only = if (sourceCount == 1) sources.firstOrNull()?.name ?: communitySources.first().name else null
+    return when (only) {
         null -> stringResource(
             R.string.discover_app_details,
             pluralStringResource(R.plurals.discover_up_to_patch_count, patches, patches.toString()),
-            pluralStringResource(R.plurals.source_count, sources.size, sources.size.toString())
+            pluralStringResource(R.plurals.source_count, sourceCount, sourceCount.toString())
         )
         else -> stringResource(
             R.string.discover_app_details,
             pluralStringResource(R.plurals.patch_count, patches, patches.toString()),
-            only.name
+            only
         )
     }
 }
