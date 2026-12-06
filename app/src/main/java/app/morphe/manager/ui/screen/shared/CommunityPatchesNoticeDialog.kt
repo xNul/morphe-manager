@@ -23,12 +23,19 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun rememberOpenCommunityPatches(url: String = COMMUNITY_PATCHES_URL, onNoticeNeeded: () -> Unit): () -> Unit {
-    val prefs: PreferencesManager = koinInject()
-    val acknowledged by prefs.communityNoticeAcknowledged.getAsState()
+    val acknowledged = rememberCommunityNoticeAgreed()
     val openUrl = rememberOpenUrl()
     val currentUrl by rememberUpdatedState(url)
     val currentOnNoticeNeeded by rememberUpdatedState(onNoticeNeeded)
     return { if (acknowledged) openUrl(currentUrl) else currentOnNoticeNeeded() }
+}
+
+/** Whether the user has agreed to [CommunityPatchesNoticeDialog], which is asked once. */
+@Composable
+fun rememberCommunityNoticeAgreed(): Boolean {
+    val prefs: PreferencesManager = koinInject()
+    val acknowledged by prefs.communityNoticeAcknowledged.getAsState()
+    return acknowledged
 }
 
 /** The page of the community patches website where patches for [query] are asked for. */
@@ -42,20 +49,29 @@ fun communityRequestUrl(query: String): String =
  */
 @Composable
 fun DialogHostScope.CommunityPatchesNoticeDialog(url: String = COMMUNITY_PATCHES_URL, onDismiss: () -> Unit) {
+    val openUrl = rememberOpenUrl()
+    CommunityPatchesNoticeDialog(primaryText = stringResource(R.string.open), onDismiss = onDismiss, onAgree = { openUrl(url) })
+}
+
+/**
+ * Says that nothing the community lists is reviewed by Morphe, before [onAgree] goes on to what
+ * the user asked for, which [primaryText] names.
+ */
+@Composable
+fun DialogHostScope.CommunityPatchesNoticeDialog(primaryText: String, onDismiss: () -> Unit, onAgree: () -> Unit) {
     val prefs: PreferencesManager = koinInject()
     val appScope: AppCoroutineScope = koinInject()
-    val openUrl = rememberOpenUrl()
     ConfirmDialog(
         title = stringResource(R.string.sources_dialog_community_notice_title),
         message = stringResource(R.string.sources_dialog_community_notice_message),
-        primaryText = stringResource(R.string.open),
+        primaryText = primaryText,
         isPrimaryDestructive = false,
         onDismiss = onDismiss,
         onConfirm = {
             // Written where the dialog leaving at once cannot cut it off
             appScope.launch { prefs.communityNoticeAcknowledged.update(true) }
             onDismiss()
-            openUrl(url)
+            onAgree()
         }
     )
 }

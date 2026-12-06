@@ -97,4 +97,13 @@ class PatchIndexTest {
         assertEquals(listOf("net.myanimelist.app"), withAdded.map { it.packageName })
         assertEquals(emptyList(), withAdded[0].communitySources)
     }
+
+    @Test
+    fun `a source turns stale once it goes half a year without a release`() {
+        val now = 1_800_000_000_000L
+        val day = 24 * 60 * 60 * 1000L
+        assertEquals(false, isStaleSource(now - 30 * day, now))
+        assertEquals(false, isStaleSource(now - 182 * day, now))
+        assertEquals(true, isStaleSource(now - 200 * day, now))
+    }
 }
