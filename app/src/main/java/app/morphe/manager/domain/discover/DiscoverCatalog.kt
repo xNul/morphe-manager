@@ -38,6 +38,12 @@ data class CommunitySource(
     val patches: List<IndexPatch>
 )
 
+/** How long a source can go without a release before Discover says so, as one maybe left behind. */
+const val STALE_SOURCE_AGE_MS = 183L * 24 * 60 * 60 * 1000
+
+/** Whether a source last released at [releasedAt] has gone [STALE_SOURCE_AGE_MS] without one by [now]. */
+fun isStaleSource(releasedAt: Long, now: Long = System.currentTimeMillis()): Boolean = now - releasedAt > STALE_SOURCE_AGE_MS
+
 /**
  * An app Discover lists: one the sources patch, the user's or the community's, whether or not it
  * is installed.

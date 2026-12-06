@@ -1616,6 +1616,10 @@ Details: %2$s"</string>
     <string name="discover_category">Category: %1$s</string>
     <!-- Main button on the page of an app only sources the user has not added patch -->
     <string name="discover_add_source">Add source</string>
+    <!-- Under the community sources in Discover's picker, which picking adds -->
+    <string name="discover_community_sources_note">Community sources are made by their own authors, and Morphe doesn\'t review them. Picking one adds it to your sources for this app.</string>
+    <!-- When a source last released, once that is long ago, e.g. "Updated 7 months ago" -->
+    <string name="discover_source_stale">Updated %1$s</string>
     <string name="discover_collection_empty">Couldn\'t reach Google Play</string>
     <!-- Sections the settings page lists, each opening a page of its own. A summary names what the section holds -->
     <string name="settings_section_patcher">Patcher</string>

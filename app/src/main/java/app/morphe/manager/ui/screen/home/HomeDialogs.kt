@@ -43,6 +43,7 @@ import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.NewSourceOptions
 import app.morphe.manager.ui.model.SourceScope
 import app.morphe.manager.domain.apk.SavedApkInfo
+import app.morphe.manager.domain.discover.CommunitySource
 import app.morphe.manager.domain.discover.SourceSetup
 import app.morphe.manager.ui.screen.discover.ChooseSourcesDialog
 import app.morphe.manager.ui.screen.discover.DiscoverAppDialog
@@ -212,6 +213,9 @@ private fun DialogHostScope.PatchFlowDialog(
             // The source whose patches the list opens on, every source's where null
             var patchesSourceUid by rememberSaveable(dialog.token) { mutableStateOf<Int?>(null) }
 
+            // One added source and no community one leaves nothing to pick, so the picker is skipped
+            val nothingToPick = setupOptions?.singleSource == true && details?.app?.communitySources.isNullOrEmpty()
+
             fun openReady(setup: SourceSetup) {
                 readyVersion = setup.version
                 readySource = setup.sourceUid
@@ -229,9 +233,8 @@ private fun DialogHostScope.PatchFlowDialog(
                 playListing = playListing,
                 onDismiss = flow::dismissDiscoverApp,
                 onPatch = {
-                    // One source leaves nothing to pick, so Ready to patch opens on it at once
-                    val options = setupOptions
-                    val only = options?.recommended?.takeIf { options.singleSource }
+                    // Nothing to pick, so Ready to patch opens on the one source at once
+                    val only = setupOptions?.recommended?.takeIf { nothingToPick }
                     if (only != null) openReady(only) else showChooser = true
                 },
                 onOpenInApps = { flow.openInstalledAppInfo(it.currentPackageName) },
@@ -255,16 +258,40 @@ private fun DialogHostScope.PatchFlowDialog(
                 CommunityPatchesNoticeDialog(url = requestUrl, onDismiss = { showCommunityNotice = false })
             }
 
+            // A community source picked in the chooser is added for this app alone, once the user
+            // agreed to the community notice, and is being added until its patches are in
+            var addingSource by remember(dialog.token) { mutableStateOf<CommunitySource?>(null) }
+            var noticeSource by remember(dialog.token) { mutableStateOf<CommunitySource?>(null) }
+            val noticeAgreed = rememberCommunityNoticeAgreed()
+            fun addSource(source: CommunitySource) {
+                addingSource = source
+                homeViewModel.sources.createRemoteSources(
+                    urls = listOf(source.repositoryUrl),
+                    options = NewSourceOptions(),
+                    scope = SourceScope.fromLink(app = dialog.packageName, appName = details?.app?.name)
+                ).invokeOnCompletion { if (addingSource == source) addingSource = null }
+            }
+
             DialogHost(target = details?.app?.takeIf { showChooser }) { app ->
                 ChooseSourcesDialog(
                     app = app,
                     options = setupOptions,
+                    adding = addingSource,
                     onDismiss = { showChooser = false },
                     onContinue = ::openReady,
                     onShowSourcePatches = { uid ->
                         patchesSourceUid = uid
                         showAllPatches = true
-                    }
+                    },
+                    onAddSource = { source -> if (noticeAgreed) addSource(source) else noticeSource = source }
+                )
+            }
+
+            DialogHost(target = noticeSource) { source ->
+                CommunityPatchesNoticeDialog(
+                    primaryText = stringResource(R.string.discover_add_source),
+                    onDismiss = { noticeSource = null },
+                    onAgree = { addSource(source) }
                 )
             }
 
@@ -278,7 +305,7 @@ private fun DialogHostScope.PatchFlowDialog(
                     app = app,
                     setup = setup,
                     source = setupOptions?.source(setup),
-                    canChange = setupOptions?.singleSource == false,
+                    canChange = setupOptions != null && !nothingToPick,
                     expertMode = expertMode,
                     savedApk = savedApk,
                     freeBytes = freeBytes,
